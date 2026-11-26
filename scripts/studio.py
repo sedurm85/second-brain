@@ -40,7 +40,7 @@ PLATFORMS = {
     "medium": {"label": "미디엄", "body": None, "plain": False, "korean": True,
                "tone": "한글 그대로, 원본 분량 100% 안팎. TL;DR과 Sources는 남기고 표도 써요."},
     "naver-blog": {"label": "네이버 블로그", "title_max": 30, "body": (2400, 3400), "plain": True,
-                   "tone": "해요체 검색형 가이드. 마크다운은 전부 빼고 이모지는 괜찮아요."},
+                   "tone": "해요체 생활 이야기. 회사색(팀 내부 장면·업계 용어·업계 통계)은 빼고 일반인 말로. 마크다운은 전부 빼고 이모지는 괜찮아요."},
     "naver-cafe": {"label": "네이버 카페", "title_max": 30, "body": (600, 1500), "hard_max": 1500, "plain": True,
                    "tone": "해요체 초요약, 1,500자 하드 리밋. 마크다운은 전부 빼요."},
     "remember": {"label": "리멤버", "body": (800, 1100), "hard_max": 1500, "plain": True, "no_hashtags": True, "hapnida": True,
@@ -627,11 +627,15 @@ def adapt_prompt(pc, platforms, note=""):
         "출력 파일:",
     ]
     lines += [f"- {stem}-{p}.md" for p in platforms]
-    if pc.get("brief") and "linkedin" in platforms:
-        lines += ["", "작성자 원글(사장님이 직접 쓴 글 — 링크드인은 이것이 뼈대):", str(pc["brief"])[:6000], "",
-                  "- 링크드인은 원본이 아니라 위 원글을 다듬어 옮기세요. 원글의 흐름·비유·표현·마지막 질문을 살리고, 문장 순서·맞춤법·합니다체만 정리하세요.",
+    if pc.get("brief") and ("linkedin" in platforms or "naver-blog" in platforms):
+        lines += ["", "작성자 원글(사장님이 직접 쓴 글 — 링크드인·네이버 블로그는 이것이 뼈대):", str(pc["brief"])[:6000], "",
+                  "- 링크드인·네이버 블로그는 원본이 아니라 위 원글을 바탕으로 옮기세요. 원글의 흐름·비유·마지막 질문을 살리세요.",
                   "- 원글에 없는 인용(논문·연구·책·학자·리서치 업체·통계 수치)과 해설·첨언을 보태지 마세요. 원본은 사실 확인용으로만 보세요.",
                   "- 원글보다 무거워지면 실패예요. 분량이 모자라도 외부 자료로 채우지 말고 원글 문장을 더 살리세요."]
+        if "linkedin" in platforms:
+            lines.append("- 링크드인: 원글 문장을 거의 그대로 두고 문장 순서·맞춤법·합니다체만 정리하세요.")
+        if "naver-blog" in platforms:
+            lines.append("- 네이버 블로그: 독자는 IT 회사에 다니지 않는 이웃이에요. 팀 내부 장면·업계 용어·제품명은 빼거나 쉬운 말로 한 번만 쓰고, 원글 이야기를 생활 비유와 해요체로 풀어 주세요.")
     if note:
         lines += ["", "작성자 추가 요청:", str(note)[:2000]]
     lines += ["", "질문하지 말고 끝까지 진행하세요.",

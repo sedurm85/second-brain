@@ -56,6 +56,7 @@ class StudioUnitTest(unittest.TestCase):
         pc = {"original": "writer/2026-01-01-x.md", "brief": "새벽 배포를 끝낸 이야기"}
         self.assertIn("새벽 배포를 끝낸 이야기", studio.adapt_prompt(pc, ["linkedin", "brunch"]))
         self.assertNotIn("새벽 배포를 끝낸 이야기", studio.adapt_prompt(pc, ["brunch"]))
+        self.assertIn("회사에 다니지 않는 이웃", studio.adapt_prompt(pc, ["naver-blog"]))
         self.assertNotIn("작성자 원글", studio.adapt_prompt({"original": "writer/2026-01-01-x.md"}, ["linkedin"]))
 
     """검수 규칙(순수 함수)."""
