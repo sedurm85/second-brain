@@ -36,7 +36,7 @@ PLATFORMS = {
     "brunch": {"label": "브런치", "title_max": 30, "subtitle_max": 40, "body": (2500, 3700),
                "plain": False, "tone": "평어체 서사. 짧은 단락과 「―」 구분선, 명사형 부제. 표·코드블록은 빼요."},
     "linkedin": {"label": "링크드인", "body": (1100, 1300), "plain": False, "hapnida": True,
-                 "tone": "1인칭 사고 흐름 5단락. 불릿 나열 대신 발견→인사이트→다음 행동, 해시태그 5~7개."},
+                 "tone": "1인칭 사고 흐름 5단락. 불릿 나열 대신 발견→인사이트→다음 행동, 해시태그 없이."},
     "medium": {"label": "미디엄", "body": None, "plain": False, "korean": True,
                "tone": "한글 그대로, 원본 분량 100% 안팎. TL;DR과 Sources는 남기고 표도 써요."},
     "naver-blog": {"label": "네이버 블로그", "title_max": 30, "body": (2400, 3400), "plain": True,
