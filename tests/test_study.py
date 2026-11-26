@@ -45,6 +45,13 @@ if "[기사 목록]" in p:
 if "커뮤니티가 고른 정답" in p:
     batch = json.loads(p.rsplit("[문제]", 1)[1])
     print(json.dumps([{"n": q["n"], "why": "해설 " + str(q["n"]), "doubt": "의심" if q["n"] == 2 else ""} for q in batch], ensure_ascii=False)); sys.exit(0)
+if "하이라이트할 범위" in p:
+    batch = json.loads(p.rsplit("[문제]", 1)[1])
+    out = []
+    for q in batch:
+        keyopt = [o["text"] for o in q["options"] if o["k"] in q["answer"]][:1]
+        out.append({"n": q["n"], "focus": [q["stem"][:5], "원문에없는문장"], "keyspan": ["없는구절"] + keyopt})
+    print(json.dumps(out, ensure_ascii=False)); sys.exit(0)
 if "[검수 대상]" in p:
     print(json.dumps({"question_fixes": [{"i": 0, "problem": "복수 정답", "stem": "고친 문제", "options": ["가", "나", "다", "라"], "answer": 2, "explanation": "고친 해설", "trap": "MOST"},
                                          {"i": 99, "stem": "범위 밖", "options": ["a", "b", "c", "d"], "answer": 0}],
@@ -208,6 +215,15 @@ print(json.dumps({"concept_md": "## 핵심 한 줄\\n" + "개념 " * 500, "terms
         self.assertEqual((q2["why"], q2["doubt"], q2["last"], q2["in_box"]), ("해설 2", "의심", True, True))
         ls = study.overview(self.vault, self.today)["sets"][0]
         self.assertEqual((ls["total"], ls["tried"], ls["right"], ls["explained"], ls["wrong"]), (2, 1, 1, 2, 1))
+        h = study.highlight_set(brain, self.vault, "test-set")  # 정독 하이라이트: 원문에 있는 구절만 남긴다
+        self.assertEqual((h["highlighted"], h["remaining"]), (2, 0))
+        q1 = study.set_payload(self.vault, "test-set", self.today)["questions"][0]
+        self.assertEqual(q1["focus"], ["지문 하나"])      # 원문에 없는 "원문에없는문장"은 버려짐
+        self.assertEqual(q1["keyspan"], ["나"])           # 원문에 없는 "없는구절"은 버려짐
+        self.assertTrue(q1["hl_done"])
+        self.assertEqual(study.highlight_set(brain, self.vault, "test-set")["highlighted"], 0)  # 이미 한 건 다시 안 함
+        study.import_set(self.vault, html, "test-set")    # 다시 가져와도 하이라이트 유지
+        self.assertEqual(study.set_payload(self.vault, "test-set", self.today)["questions"][0]["focus"], ["지문 하나"])
         with self.assertRaises(study.StudyError):
             study.set_path(self.vault, "../x")
         with self.assertRaises(study.StudyError):

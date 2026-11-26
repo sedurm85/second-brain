@@ -284,6 +284,8 @@ h1 .draft { font: 500 11px var(--font-mono); color: var(--news); border: 1px sol
 details.bq { border-top: 1px solid var(--rule); padding: 10px 0; }
 details.bq summary { cursor: pointer; font-size: 14px; }
 details.bq .tag2 { font: 500 11px var(--font-mono); margin-right: 6px; }
+mark.hl { background: linear-gradient(transparent 56%, rgba(255,201,84,.48) 0); color: inherit; border-radius: 2px; padding: 0 1px; font-weight: 600; }
+mark.hlk { background: linear-gradient(transparent 56%, rgba(61,220,132,.5) 0); color: inherit; border-radius: 2px; padding: 0 1px; font-weight: 700; }
 .gl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 18px; }
 @media (max-width: 1100px) { .gl { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 720px) { .gl, .terms { grid-template-columns: 1fr; } }
@@ -354,6 +356,14 @@ details.bq .tag2 { font: 500 11px var(--font-mono); margin-right: 6px; }
   function token() { return fetch("/api/session").then(function (r) { return r.json(); }).then(function (j) { S.token = j.token; }).catch(function (e) { console.error("[공부방] 세션 토큰 실패", e); }); }
 
   function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>"); }
+  function markSpans(text, spans, cls) {  // 원문의 특정 구절만 <mark>로 감싼다(정독 하이라이트). 긴 구절부터 처리.
+    var out = esc(text);
+    (spans || []).slice().sort(function (a, b) { return String(b).length - String(a).length; }).forEach(function (s) {
+      var e = esc(String(s)); if (!e) return;
+      out = out.split(e).join("" + e + "");
+    });
+    return out.split("").join('<mark class="' + cls + '">').split("").join("</mark>");
+  }
   function md(src) {
     var lines = String(src || "").split("\n"), out = [], i = 0;
     while (i < lines.length) {
@@ -655,10 +665,11 @@ details.bq .tag2 { font: 500 11px var(--font-mono); margin-right: 6px; }
     show();
   }
   function browseSet(s) {
-    openOv('<div class="sh-top"><div><div class="meta">전체 훑어보기 · ' + s.questions.length + '문제 · 눌러서 정답·해설</div><h2>' + esc(s.title) + '</h2></div><button class="x" type="button" aria-label="닫기">×</button></div>' +
+    var anyHl = s.questions.some(function (q) { return (q.focus && q.focus.length) || (q.keyspan && q.keyspan.length); });
+    openOv('<div class="sh-top"><div><div class="meta">전체 훑어보기 · ' + s.questions.length + '문제 · 눌러서 정답·해설' + (anyHl ? ' · 지문 핵심/정답 구절 하이라이트' : "") + '</div><h2>' + esc(s.title) + '</h2></div><button class="x" type="button" aria-label="닫기">×</button></div>' +
       s.questions.map(function (q) {
         return '<details class="bq"><summary><span class="tag2">Q' + q.n + "</span>" + (q.last === true ? "✓ " : q.last === false ? "✗ " : "") + esc(q.stem.split("\n")[0].slice(0, 90)) + "…</summary>" +
-          '<div class="sstem">' + esc(q.stem) + "</div>" + q.options.map(function (o) { return '<div class="opt' + (q.answer.indexOf(o.k) >= 0 ? " right" : "") + '" style="margin:4px 0"><b>' + o.k + "</b>" + esc(o.text) + "</div>"; }).join("") + reveal(q, []) + "</details>";
+          '<div class="sstem">' + markSpans(q.stem, q.focus, "hl") + "</div>" + q.options.map(function (o) { var right = q.answer.indexOf(o.k) >= 0; return '<div class="opt' + (right ? " right" : "") + '" style="margin:4px 0"><b>' + o.k + "</b>" + (right ? markSpans(o.text, q.keyspan, "hlk") : esc(o.text)) + "</div>"; }).join("") + reveal(q, []) + "</details>";
       }).join(""));
   }
 

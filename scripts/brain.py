@@ -4574,6 +4574,11 @@ def cmd_study(args):
                 raise BrainError("study explain <세트id> [--limit N]")
             r = study_mod.explain_set(api, v, a[0], args.limit if args.limit != 1 else None)
             emit(args, r, f"{r['id']} 해설 {r['explained']}개 추가 · 남은 {r['remaining']}개")
+        elif args.action == "highlight":
+            if not a:
+                raise BrainError("study highlight <세트id> [--limit N]")
+            r = study_mod.highlight_set(api, v, a[0], args.limit if args.limit != 1 else None)
+            emit(args, r, f"{r['id']} 하이라이트 {r['highlighted']}개 · 남은 {r['remaining']}개")
         elif args.action == "target":
             if not a:
                 raise BrainError("study target YYYY-MM-DD")
@@ -8778,7 +8783,7 @@ def build_parser():
     add("widgets", "위젯(~/.config/second-brain/widgets.json) 상태 조회", cmd_widgets)
 
     s = add("study", "공부방: fill [장] · daily · review [장…|--all] · import <html> <세트id> · explain <세트id> · target YYYY-MM-DD · week [--kakao] · status", cmd_study)
-    s.add_argument("action", choices=("fill", "daily", "review", "import", "explain", "target", "week", "status"))
+    s.add_argument("action", choices=("fill", "daily", "review", "import", "explain", "highlight", "target", "week", "status"))
     s.add_argument("--title", help="import: 세트 이름")
     s.add_argument("--all", action="store_true", help="review: 내용이 있는 모든 장")
     s.add_argument("--kakao", action="store_true", help="week: 카톡으로 보낸다")

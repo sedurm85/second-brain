@@ -770,10 +770,15 @@ def import_set(vault, path, sid, title=None):
     h1 = re.search(r"<h1[^>]*>(.*?)</h1>", text, re.S)
     old = _read(set_path(vault, sid), None) or {}
     whys = {q["n"]: q for q in old.get("questions", [])}
-    for q in qs:  # 다시 가져와도 붙여 둔 해설은 유지
+    for q in qs:  # 다시 가져와도 붙여 둔 해설·하이라이트는 유지
         prev = whys.get(q["n"])
-        if prev and prev.get("why") and not q.get("why"):
+        if not prev:
+            continue
+        if prev.get("why") and not q.get("why"):
             q["why"], q["doubt"] = prev["why"], prev.get("doubt", "")
+        for k in ("focus", "keyspan", "hl_done"):  # 정독 하이라이트 보존
+            if prev.get(k) is not None and q.get(k) is None:
+                q[k] = prev[k]
     doc = {"id": sid, "title": title or (_text(h1.group(1)) if h1 else sid), "source": str(src), "imported": datetime.now().strftime("%Y-%m-%d %H:%M"), "questions": qs}
     _write(set_path(vault, sid), doc)
     return {"id": sid, "title": doc["title"], "questions": len(qs), "multi": sum(1 for q in qs if len(q["answer"]) > 1)}
@@ -868,6 +873,57 @@ def explain_set(api, vault, sid, limit=None, batch=8):
                 done += 1
         _write(set_path(vault, sid), cur)
     return {"id": sid, "explained": done, "remaining": sum(1 for q in load_set(vault, sid)["questions"] if not q.get("why"))}
+
+
+def highlight_prompt(title, batch):
+    return (
+        f"너는 {title} 시험을 가르치는 AWS 강사다. 학습자가 문제집을 여러 번 정독하며 외우려 한다. "
+        "문제마다 '지문에서 진짜 묻는 핵심 한 문장(요구 조건 + 무엇을 고르라는지)'과 '정답 보기에서 외울 핵심 짧은 구절'을 하이라이트할 범위로 고른다. "
+        "focus: 지문(stem) 안에 글자 그대로 들어 있는 문장/구절 1개(길면 핵심 절만, 최대 2개). 요약·수정하지 말고 원문에서 그대로 복사한다. "
+        "keyspan: 정답 보기(answer에 해당하는 options 텍스트) 안에 글자 그대로 들어 있는 2~6단어 핵심 구절(정답마다 1개). 역시 원문 그대로 복사한다. "
+        "원문에 없는 문구는 절대 쓰지 않는다. 애매하면 빈 배열로 둔다.\n"
+        '아래 JSON 배열 하나만 출력한다(코드블록·설명 금지): [{"n": 1, "focus": ["..."], "keyspan": ["..."]}]\n\n'
+        f"[문제]\n{json.dumps([{k: q[k] for k in ('n', 'stem', 'options', 'answer')} for q in batch], ensure_ascii=False)}"
+    )
+
+
+def _valid_spans(spans, haystacks, maxn):
+    """원문에 글자 그대로 있는 구절만 남긴다(하이라이트가 깨지지 않게). 없는 건 버린다."""
+    out = []
+    for s in spans or []:
+        s = str(s or "").strip()
+        if s and s not in out and any(s in h for h in haystacks):
+            out.append(s)
+        if len(out) >= maxn:
+            break
+    return out
+
+
+def highlight_set(api, vault, sid, limit=None, batch=8):
+    """정독용 하이라이트 — 지문의 핵심 문장·정답의 핵심 구절을 원문에서 골라 표시 범위를 붙인다."""
+    s = load_set(vault, sid)
+    todo = [q for q in s["questions"] if not q.get("hl_done")]
+    if limit:
+        todo = todo[:int(limit)]
+    done = 0
+    for i in range(0, len(todo), batch):
+        part = todo[i:i + batch]
+        res = api._run_claude_json(highlight_prompt(s["title"], part), timeout=900, kind="study")
+        by_n = {int(x.get("n")): x for x in res if isinstance(x, dict) and str(x.get("n", "")).isdigit()} if isinstance(res, list) else {}
+        cur = load_set(vault, sid)  # 중간 저장: 오래 걸려도 진행분은 남긴다
+        part_ns = {y["n"] for y in part}
+        for q in cur["questions"]:
+            if q["n"] not in part_ns:
+                continue
+            x = by_n.get(q["n"]) or {}
+            ans_texts = [o["text"] for o in q["options"] if o["k"] in q["answer"]]
+            q["focus"] = _valid_spans(x.get("focus"), [q["stem"]], 2)
+            q["keyspan"] = _valid_spans(x.get("keyspan"), ans_texts, 3)
+            q["hl_done"] = True
+            if q["focus"] or q["keyspan"]:
+                done += 1
+        _write(set_path(vault, sid), cur)
+    return {"id": sid, "highlighted": done, "remaining": sum(1 for q in load_set(vault, sid)["questions"] if not q.get("hl_done"))}
 
 
 # ───────────────────────── 화면용 묶음 ─────────────────────────
