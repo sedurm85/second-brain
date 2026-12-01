@@ -55,6 +55,16 @@ class CareerTest(unittest.TestCase):
             career.update_position(brain, self.vault, p["id"], {"score": 140})
         with self.assertRaises(career.CareerError):
             career._find(self.vault, "position", "../../etc")
+        # 기업분석 섹션: 다른 섹션·기록을 건드리지 않고 넣고 바꾼다
+        p3 = career.update_position(brain, self.vault, p["id"], {"analysis": "- 규모: 직원 300명\n- 연봉: 평균 8천"})
+        self.assertEqual(p3["sections"]["기업분석"], "- 규모: 직원 300명\n- 연봉: 평균 8천")
+        self.assertEqual(p3["sections"]["핏 분석"], "규제 대응 경험 직결")
+        p4 = career.update_position(brain, self.vault, p["id"], {"fit": "갱신"})
+        self.assertEqual(p4["sections"]["기업분석"], "- 규모: 직원 300명\n- 연봉: 평균 8천")
+        self.assertEqual(len(p4["logs"]), len(p2["logs"]))
+        p5 = career.add_position(brain, self.vault, {"company": "라마바", "analysis": "- 비전: AI"})
+        self.assertEqual(p5["sections"]["기업분석"], "- 비전: AI")
+        (self.vault / "career" / "positions" / f"{p5['id']}.md").unlink()
         # 보드·검색·인덱스에 섞이지 않는다
         self.assertFalse(any("가나다테크" in n.title for n in brain.load_notes(self.vault)))
         self.assertEqual([h for h in brain.dash_search(self.vault, "가나다테크", 5)], [])

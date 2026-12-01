@@ -375,6 +375,7 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
       field("summary", "한 줄 요약", p.summary, "text", { full: true }) +
       field("revisit_trigger", "보류 시 재평가 조건", p.revisit_trigger, "text", { full: true, ph: "예: GTX 일정 재확정" }) +
       field("fit", "핏 분석", sec["핏 분석"] || "", "textarea", { rows: 5 }) + field("gap", "갭", sec["갭"] || "", "textarea", { rows: 3 }) +
+      field("analysis", "기업분석 (규모·연봉·복지·비전·문화·입지·리스크)", sec["기업분석"] || "", "textarea", { rows: 14 }) +
       (isNew ? "" : field("log", "이번 변경 기록(선택)", "", "text", { full: true, ph: "예: 헤드헌터 통화, 연봉 밴드 1.3억 확인" })) +
       '<div class="full row-actions"><button class="btn primary" type="submit">' + (isNew ? "추가" : "저장") + "</button>" +
       (isNew ? "" : '<button class="btn danger ghost" type="button" id="posDel">삭제</button>') + '<span class="status-line" id="posStatus" aria-live="polite"></span></div></form>' +

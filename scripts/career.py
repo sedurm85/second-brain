@@ -187,6 +187,10 @@ def _commit(api, vault, msg):
 
 # ───────────────────────── 포지션 ─────────────────────────
 
+# 폼 필드 → 본문 섹션. 기업분석(2026-12-01): 규모·연봉·복지·비전·문화·입지·리스크를 카드에서 바로 본다
+SECTION_FIELDS = {"fit": "핏 분석", "gap": "갭", "analysis": "기업분석"}
+
+
 def _norm_position_fields(patch, partial=True):
     out = {}
     for k in POSITION_FIELDS:
@@ -232,7 +236,10 @@ def add_position(api, vault, data):
     meta.update({k: v for k, v in fields.items() if k != "title" and v != ""})
     d = _dir(vault, "position")
     stem = _unique(d, api.slugify(title))
-    body = f"# {title}\n\n## 핏 분석\n{_clean(data.get('fit'), 4000)}\n\n## 갭\n{_clean(data.get('gap'), 4000)}\n\n## 기록\n- {_now()}  카드 생성 ({fields.get('status')})\n"
+    analysis = str(data.get("analysis") or "").strip()[:8000]
+    body = (f"# {title}\n\n## 핏 분석\n{_clean(data.get('fit'), 4000)}\n\n## 갭\n{_clean(data.get('gap'), 4000)}\n\n"
+            + (f"## 기업분석\n{analysis}\n\n" if analysis else "")
+            + f"## 기록\n- {_now()}  카드 생성 ({fields.get('status')})\n")
     api.write_note(d / f"{stem}.md", meta, body)
     _commit(api, vault, f"career: add {stem}")
     return _position_payload(api, d / f"{stem}.md", _today(), with_body=True)
@@ -254,9 +261,9 @@ def update_position(api, vault, pid, patch, log=None):
         notes.append(f"상태 {before or '-'} → {fields['status']}")
     if log:
         notes.append(_clean(log, 1000))
-    for k in ("fit", "gap"):
+    for k, header in SECTION_FIELDS.items():
         if k in (patch or {}):
-            body = _replace_section(body, "핏 분석" if k == "fit" else "갭", str(patch[k] or "").strip()[:8000])
+            body = _replace_section(body, header, str(patch[k] or "").strip()[:8000])
     if notes:
         body = _append_log(body, " · ".join(notes))
     api.write_note(path, meta, body)
