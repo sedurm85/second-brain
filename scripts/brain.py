@@ -4518,6 +4518,16 @@ def cmd_widgets(args):
     return EXIT_OK
 
 
+def _career_text(v):
+    """긴 본문 섹션은 @파일경로로 넘길 수 있다(여러 줄 기업분석 등)."""
+    if v and v.startswith("@"):
+        try:
+            return Path(v[1:]).expanduser().read_text(encoding="utf-8")
+        except OSError as e:
+            raise BrainError(f"파일을 못 읽었어요: {v[1:]} ({e})")
+    return v
+
+
 def _career_kv(pairs, allowed):
     out = {}
     for kv in pairs:
@@ -4525,9 +4535,9 @@ def _career_kv(pairs, allowed):
             raise BrainError(f"k=v 형식이 아니에요: {kv}")
         k, v = kv.split("=", 1)
         k = k.strip().replace("-", "_")
-        if k not in allowed and k not in ("fit", "gap"):
-            raise BrainError(f"바꿀 수 없는 항목: {k} (가능: {', '.join(allowed)}, fit, gap)")
-        out[k] = v
+        if k not in allowed and k not in ("fit", "gap", "analysis"):
+            raise BrainError(f"바꿀 수 없는 항목: {k} (가능: {', '.join(allowed)}, fit, gap, analysis)")
+        out[k] = _career_text(v) if k in ("fit", "gap", "analysis") else v
     return out
 
 
@@ -4620,7 +4630,8 @@ def cmd_career(args):
         elif args.action == "add":
             data = {"company": args.company, "role": args.role, "status": args.status or "발견", "score": args.score, "source": args.source,
                     "url": args.url, "location": args.location, "contact": args.contact, "next_action": args.next_action,
-                    "next_due": args.due, "revisit_trigger": args.trigger, "summary": args.summary, "fit": args.fit, "gap": args.gap}
+                    "next_due": args.due, "revisit_trigger": args.trigger, "summary": args.summary, "fit": args.fit, "gap": args.gap,
+                    "analysis": _career_text(args.analysis)}
             p = career_mod.add_position(api, v, {k: x for k, x in data.items() if x is not None})
             emit(args, p, f"포지션 추가: {p['id']} ({p['status']})")
         elif args.action == "set":
@@ -8795,7 +8806,7 @@ def build_parser():
     s = add("career", "커리어 탭 데이터: list · show <id> · add · set <id> k=v… · status <id> <상태> · log <id> <내용> · contact list|add|set|log · due · profile", cmd_career)
     s.add_argument("action", choices=("list", "show", "add", "set", "status", "log", "delete", "contact", "due", "profile"))
     s.add_argument("args", nargs="*", help="id·상태·내용·k=v 또는 contact의 하위 동작(list|add|set|log)과 인자")
-    for f in ("company", "role", "status", "score", "source", "url", "location", "contact", "next-action", "due", "trigger", "summary", "fit", "gap", "note",
+    for f in ("company", "role", "status", "score", "source", "url", "location", "contact", "next-action", "due", "trigger", "summary", "fit", "gap", "analysis", "note",
               "name", "firm", "channel", "reply-due", "positions", "memo"):
         s.add_argument("--" + f)
 
