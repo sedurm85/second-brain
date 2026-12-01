@@ -151,11 +151,17 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 .status-line.err { color: var(--st-crit); }
 
 /* 편집 서랍 */
-.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease-out); z-index: 20; }
+.scrim { position: fixed; inset: 0; background: rgba(2, 6, 12, .62); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease-out); z-index: 20; }
 .scrim.open { opacity: 1; pointer-events: auto; }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(620px, 100vw); background: var(--surface); border-left: 1px solid var(--rule-strong);
-  box-shadow: var(--panel-shadow); transform: translateX(100%); transition: transform 240ms var(--ease-out); z-index: 21; display: flex; flex-direction: column; }
-.drawer.open { transform: none; }
+/* 상세 창: 오른쪽 슬라이드 → 가운데 팝업(2026-12-01, "슬라이드가 어색") */
+.drawer { position: fixed; left: 50%; top: 50%; width: min(760px, calc(100vw - 32px)); max-height: min(88vh, 960px);
+  background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 14px; box-shadow: var(--panel-shadow);
+  transform: translate(-50%, -48%) scale(.98); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out), visibility 0s linear 180ms;
+  z-index: 21; display: flex; flex-direction: column; overflow: hidden; }
+.drawer.open { transform: translate(-50%, -50%); opacity: 1; visibility: visible; pointer-events: auto; transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out); }
+@media (max-width: 560px) { .drawer { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; } }
+@media (prefers-reduced-motion: reduce) { .drawer, .drawer.open { transition: none; } }
 .drawer > header { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--rule); }
 .drawer > header h2 { margin: 0; font-size: 16px; min-width: 0; overflow-wrap: anywhere; }
 .drawer > header .x { margin-left: auto; }
