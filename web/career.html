@@ -161,6 +161,23 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 .drawer > header .x { margin-left: auto; }
 .drawer .body { overflow: auto; padding: 16px 18px 40px; display: grid; gap: 14px; }
 .logs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+/* 포지션 정보 카드(보기 모드, 2026-12-01): 클릭하면 폼이 아니라 한 장짜리 정보 카드 */
+.card[data-id] { cursor: pointer; }
+.pv-hero { padding: 14px 16px; border: 1px solid var(--rule-strong); border-left: 4px solid var(--sc, var(--accent)); border-radius: 10px; background: var(--glass), var(--surface-2); box-shadow: var(--glass-edge); margin-bottom: 12px; }
+.pv-hero .row1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pv-hero .co { font-size: 18px; font-weight: 700; color: var(--ink); }
+.pv-hero .role { margin-top: 4px; font-size: 14px; color: var(--ink-2); }
+.pv-pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--sc, var(--rule-strong)); color: var(--sc, var(--ink-2)); }
+.pv-chips { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--ink-2); }
+.pv-chips span, .pv-chips a { padding: 2px 8px; border-radius: 6px; background: var(--surface-3); color: inherit; text-decoration: none; }
+.pv-chips a { color: var(--accent); }
+.pv-next { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+.pv-next b { color: var(--accent); margin-right: 6px; }
+.pv-next.over { background: rgba(255, 93, 108, .12); } .pv-next.over b { color: var(--st-crit); }
+.pv-sec { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface-2); }
+.pv-sec h3 { margin: 0 0 6px; font-size: 13px; color: var(--ink-2); }
+.pv-sec .txt { white-space: pre-wrap; font-size: 13px; line-height: 1.55; color: var(--ink); }
+.pv-actions { display: flex; gap: 8px; margin: 4px 0 14px; }
 /* 기업분석 읽기 패널 (2026-12-01): 카드 서랍 맨 위에서 회사가 어떤 곳인지 먼저 보이게 */
 .ana { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--surface-2); }
 .ana h3 { margin: 0 0 4px; font-size: 13px; color: var(--accent); }
@@ -411,10 +428,31 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
     return '<section class="ana" aria-label="기업분석"><h3>기업분석</h3>' + (cap ? '<p class="cap">' + cap + "</p>" : "") +
       (rows ? "<dl>" + rows + "</dl>" : "") + free + "</section>";
   }
+  function positionView(p) {
+    var sec = p.sections || {};
+    var sc = p.score == null ? "" : '<span class="score ' + (p.score >= 70 ? "hi" : p.score >= 50 ? "mid" : "lo") + '">' + p.score + "점</span>";
+    var chips = [p.location, p.source, (p.contact || "").replace(/^\[\[|\]\]$/g, "")].filter(Boolean).map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("") +
+      (p.url ? '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">공고 원문 ↗</a>' : "");
+    var next = p.next_action ? '<div class="pv-next' + (p.due_left != null && p.due_left < 0 ? " over" : "") + '"><b>다음 할 일</b>' + esc(p.next_action) +
+      (p.next_due ? " · " + esc(p.next_due) + " (" + dueLabel(p.due_left) + ")" : "") + "</div>" : "";
+    function box(t, v) { return v ? '<section class="pv-sec"><h3>' + t + '</h3><div class="txt">' + esc(v) + "</div></section>" : ""; }
+    return '<div class="pv-hero st-' + esc(p.status) + '"><div class="row1"><span class="co">' + esc(p.company) + "</span>" + sc +
+      '<span class="pv-pill">' + esc(p.status) + "</span></div>" + (p.role ? '<div class="role">' + esc(p.role) + "</div>" : "") +
+      (chips ? '<div class="pv-chips">' + chips + "</div>" : "") + "</div>" + next +
+      box("한 줄 요약", p.summary) + box("보상 메모", p.salary_note) + (p.status === "보류" ? box("재평가 조건", p.revisit_trigger) : "") +
+      analysisPanel(p) + box("핏 분석", sec["핏 분석"]) + box("갭", sec["갭"]) +
+      '<div class="pv-actions"><button type="button" class="btn primary" id="pvEdit">편집</button></div>' +
+      "<section><h3 style=\"margin:0 0 6px;font-size:13px\">기록</h3>" + logsHtml(p.logs) + "</section>";
+  }
+  function editPosition(p) {
+    $("drBody").innerHTML = '<div class="pv-actions"><button type="button" class="btn ghost" id="pvBack">← 정보 카드로</button></div>' + positionForm(p, false);
+    wirePositionForm(p.id);
+    $("pvBack").addEventListener("click", function () { openPosition(p.id); });
+  }
   function openPosition(id) {
     api("/api/career/position?id=" + encodeURIComponent(id)).then(function (p) {
-      openDrawer(p.title, analysisPanel(p) + positionForm(p, false));
-      wirePositionForm(p.id);
+      openDrawer(p.title, positionView(p));
+      $("pvEdit").addEventListener("click", function () { editPosition(p); });
     }).catch(function (e) { alertLine(e); });
   }
   function newPosition(prefill) {
@@ -428,7 +466,7 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
       var v = formValues(f); st.className = "status-line"; st.textContent = "저장 중…";
       var req = id ? post("/api/career/position", { action: "update", id: id, patch: v, log: v.log || null })
                    : post("/api/career/position", Object.assign({ action: "add" }, v));
-      req.then(function (r) { st.textContent = "저장했어요"; load(); if (!id) { closeDrawer(); openPosition(r.position.id); } else { $("drTitle").textContent = r.position.title; f.elements.log.value = ""; } })
+      req.then(function (r) { st.textContent = "저장했어요"; load(); if (!id) { closeDrawer(); openPosition(r.position.id); } else { openPosition(id); } })
         .catch(function (err) { st.className = "status-line err"; st.textContent = err.message; });
     });
     var del = $("posDel");
@@ -476,7 +514,12 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
   /* ───── 이벤트 ───── */
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-filter],[data-open-position],[data-open-contact],[data-report],[data-raise]");
-    if (!t) return;
+    if (!t) {
+      // 포지션 카드 아무 데나 눌러도 정보 카드가 열린다(상태 선택·공고 링크 제외)
+      var c = e.target.closest("article.card[data-id]");
+      if (c && !e.target.closest("select,a,button,label,input")) openPosition(c.dataset.id);
+      return;
+    }
     if (t.dataset.filter) { S.filter = S.filter === t.dataset.filter ? null : t.dataset.filter; renderStrip(S.data); renderPositions(S.data); return; }
     if (t.dataset.openPosition) return openPosition(t.dataset.openPosition);
     if (t.dataset.openContact) return openContact(t.dataset.openContact);
