@@ -161,6 +161,17 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 .drawer > header .x { margin-left: auto; }
 .drawer .body { overflow: auto; padding: 16px 18px 40px; display: grid; gap: 14px; }
 .logs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+/* 기업분석 읽기 패널 (2026-12-01): 카드 서랍 맨 위에서 회사가 어떤 곳인지 먼저 보이게 */
+.ana { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--surface-2); }
+.ana h3 { margin: 0 0 4px; font-size: 13px; color: var(--accent); }
+.ana .cap { margin: 0 0 8px; font-size: 11.5px; color: var(--muted); }
+.ana dl { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px; font-size: 13px; line-height: 1.5; }
+.ana dt { color: var(--ink-2); font-weight: 600; }
+.ana dd { margin: 0; color: var(--ink); }
+.ana .verdict dt, .ana .verdict dd { color: var(--accent); font-weight: 600; }
+.ana .risk dt { color: var(--st-warn); }
+.ana p.free { margin: 4px 0 0; font-size: 13px; color: var(--ink); }
+@media (max-width: 560px) { .ana dl { grid-template-columns: 1fr; gap: 2px; } .ana dd { margin-bottom: 6px; } }
 .logs li { font-size: 13px; display: grid; grid-template-columns: 112px 1fr; gap: 8px; }
 .logs .w { color: var(--muted); font: 12px var(--font-mono); }
 .prose { white-space: pre-wrap; font-size: 13.5px; }
@@ -381,9 +392,28 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
       (isNew ? "" : '<button class="btn danger ghost" type="button" id="posDel">삭제</button>') + '<span class="status-line" id="posStatus" aria-live="polite"></span></div></form>' +
       (isNew ? "" : "<section><h3 style=\"margin:0 0 6px;font-size:13px\">기록</h3>" + logsHtml(p.logs) + "</section>");
   }
+  function analysisPanel(p) {
+    var t = ((p && p.sections) || {})["기업분석"];
+    if (!t) return "";
+    var cap = "", rows = "", free = "";
+    t.split("\n").forEach(function (ln) {
+      ln = ln.trim();
+      if (!ln) return;
+      if (ln.charAt(0) === ">") { cap += esc(ln.replace(/^>\s*/, "")) + " "; return; }
+      var m = ln.replace(/^[-*]\s*/, "").match(/^([^:：]{1,14})[:：]\s*(.*)$/);
+      if (m) {
+        var cls = /판단/.test(m[1]) ? "verdict" : /리스크/.test(m[1]) ? "risk" : "";
+        rows += '<div class="' + cls + '" style="display:contents"><dt>' + esc(m[1]) + "</dt><dd>" + esc(m[2]) + "</dd></div>";
+      } else {
+        free += '<p class="free">' + esc(ln.replace(/^[-*]\s*/, "")) + "</p>";
+      }
+    });
+    return '<section class="ana" aria-label="기업분석"><h3>기업분석</h3>' + (cap ? '<p class="cap">' + cap + "</p>" : "") +
+      (rows ? "<dl>" + rows + "</dl>" : "") + free + "</section>";
+  }
   function openPosition(id) {
     api("/api/career/position?id=" + encodeURIComponent(id)).then(function (p) {
-      openDrawer(p.title, positionForm(p, false));
+      openDrawer(p.title, analysisPanel(p) + positionForm(p, false));
       wirePositionForm(p.id);
     }).catch(function (e) { alertLine(e); });
   }
