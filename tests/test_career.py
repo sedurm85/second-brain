@@ -39,6 +39,24 @@ class CareerTest(unittest.TestCase):
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
         self.tmp.cleanup()
 
+    def test_growth_docs(self):
+        d = self.vault / "career" / "growth"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "01-임원.md").write_text("---\ntitle: 임원이란\nkind: 강의\norder: 1\nstatus: 완료\n---\n# 본문\n- 항목", encoding="utf-8")
+        (d / "00-로드맵.md").write_text("---\ntitle: 로드맵\nkind: 로드맵\norder: 0\ntotal: 8\n---\n표", encoding="utf-8")
+        (d / "자료.md").write_text("---\ntitle: 문의\nkind: 실전 자료\nposition: \"[[가나-·-ciso]]\"\n---\n문안", encoding="utf-8")
+        g = career.list_growth(brain, self.vault)
+        self.assertEqual([x["kind"] for x in g], ["로드맵", "강의", "실전 자료"])
+        self.assertEqual(g[2]["position"], "가나-·-ciso")
+        self.assertEqual(career.overview(brain, self.vault)["growth"][0]["total"], 8)
+        doc = career.read_growth(brain, self.vault, "01-임원")
+        self.assertIn("- 항목", doc["text"])
+        self.assertEqual(doc["status"], "완료")
+        for bad in ("../x", "", ".hidden", "없음"):
+            with self.assertRaises(career.CareerError):
+                career.read_growth(brain, self.vault, bad)
+        self.assertFalse(any("임원이란" in n.title for n in brain.load_notes(self.vault)))
+
     def test_position_lifecycle_and_isolation(self):
         p = career.add_position(brain, self.vault, {"company": "가나다테크", "role": "보안 총괄", "score": 72, "source": "헤드헌터",
                                                     "next_action": "JD 요청", "next_due": self.today.isoformat(), "fit": "규제 대응 경험 직결"})

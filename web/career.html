@@ -167,6 +167,26 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 .drawer > header .x { margin-left: auto; }
 .drawer .body { overflow: auto; padding: 16px 18px 40px; display: grid; gap: 14px; }
 .logs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+/* 임원성장기(2026-12-02): 커리어 코칭 문서 — 진도·강의·실전 자료, 팝업에서 읽기 */
+.gr-prog { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 12.5px; color: var(--ink-2); }
+.gr-bar { flex: 1; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.gr-bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.gr-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
+.gr-list button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.gr-list button:hover { border-color: var(--rule-strong); background: var(--surface-3); }
+.gr-list .n { font: 12px var(--font-mono); color: var(--muted); min-width: 22px; }
+.gr-list .st { margin-left: auto; font-size: 11px; color: var(--st-good); }
+.gr-h { margin: 8px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.md { font-size: 14px; line-height: 1.65; color: var(--ink); }
+.md h2 { font-size: 17px; margin: 18px 0 8px; } .md h2:first-child { margin-top: 0; } .md h3 { font-size: 14.5px; margin: 16px 0 6px; color: var(--accent); }
+.md p { margin: 0 0 10px; } .md ul, .md ol { margin: 0 0 10px; padding-left: 20px; } .md li { margin: 2px 0; }
+.md blockquote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; color: var(--ink-2); font-size: 13px; }
+.md table { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 13px; display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid var(--rule-strong); padding: 6px 8px; text-align: left; vertical-align: top; }
+.md th { background: var(--surface-3); color: var(--ink-2); }
+.md hr { border: 0; border-top: 1px solid var(--rule); margin: 14px 0; }
+.md code { font: 12.5px var(--font-mono); background: var(--surface-3); padding: 1px 5px; border-radius: 4px; }
+.md a { color: var(--accent); overflow-wrap: anywhere; }
 /* 포지션 정보 카드(보기 모드, 2026-12-01): 클릭하면 폼이 아니라 한 장짜리 정보 카드 */
 .card[data-id] { cursor: pointer; }
 .pv-hero { padding: 14px 16px; border: 1px solid var(--rule-strong); border-left: 4px solid var(--sc, var(--accent)); border-radius: 10px; background: var(--glass), var(--surface-2); box-shadow: var(--glass-edge); margin-bottom: 12px; }
@@ -237,6 +257,10 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
     </section>
   </div>
   <div class="stack">
+    <section class="panel" aria-labelledby="gr-h">
+      <header><h2 id="gr-h">임원성장기</h2><span class="count" id="grCount"></span></header>
+      <div class="pad" id="growth"></div>
+    </section>
     <section class="panel" aria-labelledby="ct-h">
       <header><h2 id="ct-h">헤드헌터 연락부</h2><span class="count" id="ctCount"></span>
         <div class="tools"><button class="btn sm" id="addCtBtn" type="button">+ 연락처</button></div></header>
@@ -332,6 +356,68 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
     }).join("") || '<p class="empty">연락처가 없어요.</p>';
   }
 
+  /* ───── 임원성장기 ───── */
+  function mdInline(t) {
+    return esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  }
+  function md(src) {
+    var lines = String(src || "").split("\n"), out = [], i = 0, m;
+    var block = /^(#{1,3}\s|\s*\||>|\s*([-*]|\d+\.)\s|-{3,}\s*$)/;
+    while (i < lines.length) {
+      var l = lines[i];
+      if (/^\s*$/.test(l)) { i++; continue; }
+      if (/^-{3,}\s*$/.test(l)) { out.push("<hr>"); i++; continue; }
+      if ((m = /^(#{1,3})\s+(.*)/.exec(l))) { var lv = Math.max(2, m[1].length); out.push("<h" + lv + ">" + mdInline(m[2]) + "</h" + lv + ">"); i++; continue; }
+      if (/^\s*\|/.test(l)) {
+        var rows = [];
+        while (i < lines.length && /^\s*\|/.test(lines[i])) { rows.push(lines[i]); i++; }
+        var cells = function (r) { return r.trim().replace(/^\||\|$/g, "").split("|").map(function (c) { return c.trim(); }); };
+        var body = rows.filter(function (r) { return !/^\s*\|[\s:|-]+\|\s*$/.test(r); });
+        var h = "<table><thead><tr>" + cells(body[0]).map(function (c) { return "<th>" + mdInline(c) + "</th>"; }).join("") + "</tr></thead><tbody>";
+        body.slice(1).forEach(function (r) { h += "<tr>" + cells(r).map(function (c) { return "<td>" + mdInline(c) + "</td>"; }).join("") + "</tr>"; });
+        out.push(h + "</tbody></table>"); continue;
+      }
+      if (/^>\s?/.test(l)) {
+        var q = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) { q.push(lines[i].replace(/^>\s?/, "")); i++; }
+        out.push("<blockquote>" + q.map(mdInline).join("<br>") + "</blockquote>"); continue;
+      }
+      if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
+        var ol = /^\s*\d+\./.test(l), items = [];
+        while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, "").replace(/^\[ \]\s*/, "☐ ").replace(/^\[x\]\s*/i, "☑ ")); i++; }
+        out.push((ol ? "<ol>" : "<ul>") + items.map(function (x) { return "<li>" + mdInline(x) + "</li>"; }).join("") + (ol ? "</ol>" : "</ul>")); continue;
+      }
+      var para = [];
+      while (i < lines.length && !/^\s*$/.test(lines[i]) && !block.test(lines[i])) { para.push(lines[i]); i++; }
+      if (!para.length) { para.push(l); i++; }
+      out.push("<p>" + para.map(mdInline).join("<br>") + "</p>");
+    }
+    return out.join("");
+  }
+  function growthBtn(g) {
+    return '<li><button type="button" data-growth="' + esc(g.id) + '">' + (g.kind === "강의" ? '<span class="n">' + String(g.order).padStart(2, "0") + "</span>" : "") +
+      "<span>" + esc(g.title) + "</span>" + (g.status ? '<span class="st">' + esc(g.status) + "</span>" : "") + "</button></li>";
+  }
+  function renderGrowth(d) {
+    var g = d.growth || [], road = g.filter(function (x) { return x.kind === "로드맵"; })[0];
+    var lessons = g.filter(function (x) { return x.kind === "강의"; }), mats = g.filter(function (x) { return x.kind === "실전 자료"; });
+    var total = (road && road.total) || lessons.length, done = lessons.filter(function (x) { return x.status === "완료"; }).length;
+    $("grCount").textContent = total ? done + "/" + total + "편" : "";
+    if (!g.length) { $("growth").innerHTML = '<p class="empty">아직 문서가 없어요.</p>'; return; }
+    var pct = total ? Math.round(done * 100 / total) : 0;
+    $("growth").innerHTML = (total ? '<div class="gr-prog"><span>진도</span><div class="gr-bar" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div><span>' + done + "/" + total + "</span></div>" : "") +
+      (road ? '<ul class="gr-list">' + growthBtn(road) + "</ul>" : "") +
+      (lessons.length ? '<div class="gr-h">강의</div><ul class="gr-list">' + lessons.map(growthBtn).join("") + "</ul>" : "") +
+      (mats.length ? '<div class="gr-h">실전 자료</div><ul class="gr-list">' + mats.map(growthBtn).join("") + "</ul>" : "");
+  }
+  function openGrowth(id) {
+    api("/api/career/growth?id=" + encodeURIComponent(id)).then(function (g) {
+      openDrawer(g.title, '<article class="md">' + md(g.text) + "</article>");
+    }).catch(alertLine);
+  }
+
   function renderProfile() {
     var t = S.profile || "";
     $("pfView").innerHTML = esc(t).replace(/^# (.*)$/gm, "<strong>$1</strong>").replace(/^## (.*)$/gm, '<span style="color:var(--accent);font-weight:600">$1</span>');
@@ -340,7 +426,7 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
   function load(first) {
     return api("/api/career").then(function (d) {
       S.data = d;
-      renderStrip(d); renderPositions(d); renderContacts(d);
+      renderStrip(d); renderPositions(d); renderContacts(d); renderGrowth(d);
       var act = d.positions.filter(function (p) { return d.active_statuses.indexOf(p.status) >= 0; }).length;
       $("topStatus").textContent = "진행 중 " + act + " · 보류 " + (d.counts["보류"] || 0) + " · 연락처 " + d.contacts.length;
       if (first) { loadScout(); api("/api/career/profile").then(function (p) { S.profile = p.text; renderProfile(); }); }
@@ -446,9 +532,13 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
       '<span class="pv-pill">' + esc(p.status) + "</span></div>" + (p.role ? '<div class="role">' + esc(p.role) + "</div>" : "") +
       (chips ? '<div class="pv-chips">' + chips + "</div>" : "") + "</div>" + next +
       box("한 줄 요약", p.summary) + box("보상 메모", p.salary_note) + (p.status === "보류" ? box("재평가 조건", p.revisit_trigger) : "") +
-      analysisPanel(p) + box("핏 분석", sec["핏 분석"]) + box("갭", sec["갭"]) +
+      analysisPanel(p) + relatedGrowth(p) + box("핏 분석", sec["핏 분석"]) + box("갭", sec["갭"]) +
       '<div class="pv-actions"><button type="button" class="btn primary" id="pvEdit">편집</button></div>' +
       "<section><h3 style=\"margin:0 0 6px;font-size:13px\">기록</h3>" + logsHtml(p.logs) + "</section>";
+  }
+  function relatedGrowth(p) {
+    var rel = ((S.data && S.data.growth) || []).filter(function (g) { return g.position === p.id; });
+    return rel.length ? '<section class="pv-sec"><h3>관련 자료 · 임원성장기</h3><ul class="gr-list" style="margin:0">' + rel.map(growthBtn).join("") + "</ul></section>" : "";
   }
   function editPosition(p) {
     $("drBody").innerHTML = '<div class="pv-actions"><button type="button" class="btn ghost" id="pvBack">← 정보 카드로</button></div>' + positionForm(p, false);
@@ -519,6 +609,8 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 
   /* ───── 이벤트 ───── */
   document.addEventListener("click", function (e) {
+    var gb = e.target.closest("[data-growth]");
+    if (gb) return openGrowth(gb.dataset.growth);
     var t = e.target.closest("[data-filter],[data-open-position],[data-open-contact],[data-report],[data-raise]");
     if (!t) {
       // 포지션 카드 아무 데나 눌러도 정보 카드가 열린다(상태 선택·공고 링크 제외)

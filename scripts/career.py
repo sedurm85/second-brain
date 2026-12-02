@@ -519,6 +519,49 @@ def due_sentence(items, limit=2):
     return "커리어 " + ", ".join(bits) + (f" 외 {len(items) - limit}" if len(items) > limit else "")
 
 
+# ───────────────────────── 임원성장기 ─────────────────────────
+# career/growth/*.md — 커리어 코칭 문서(로드맵·강의·실전 자료). 프론트매터: kind, order, status, position(카드 id), total(로드맵 전체 편수)
+GROWTH_KINDS = ("로드맵", "강의", "실전 자료")
+
+
+def _growth_dir(vault):
+    d = root(vault) / "growth"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _growth_item(api, path):
+    meta, body = _read(api, path)
+    try:
+        order = int(meta.get("order") or 99)
+    except (TypeError, ValueError):
+        order = 99
+    kind = meta.get("kind") if meta.get("kind") in GROWTH_KINDS else "강의"
+    try:
+        total = int(meta["total"]) if meta.get("total") not in (None, "") else None
+    except (TypeError, ValueError):
+        total = None
+    return {"id": path.stem, "title": str(meta.get("title") or path.stem), "kind": kind, "order": order,
+            "status": str(meta.get("status") or ""), "position": str(meta.get("position") or "").strip("[]"),
+            "updated": str(meta.get("updated") or ""), "total": total}, body
+
+
+def list_growth(api, vault):
+    items = [_growth_item(api, p)[0] for p in _growth_dir(vault).glob("*.md")]
+    return sorted(items, key=lambda g: (GROWTH_KINDS.index(g["kind"]), g["order"], g["id"]))
+
+
+def read_growth(api, vault, gid):
+    gid = str(gid or "").strip()
+    if not gid or "/" in gid or "\\" in gid or gid.startswith("."):
+        raise CareerError("잘못된 id예요")
+    path = _growth_dir(vault) / f"{gid}.md"
+    if not path.is_file():
+        raise CareerError(f"임원성장기 문서를 찾을 수 없어요: {gid}")
+    item, body = _growth_item(api, path)
+    return {**item, "text": body}
+
+
 def overview(api, vault, today=None):
     today = today or _today()
     pos = list_positions(api, vault, today)
@@ -528,7 +571,7 @@ def overview(api, vault, today=None):
     return {"statuses": STATUSES, "active_statuses": sorted(ACTIVE, key=STATUSES.index), "sources": SOURCES,
             "contact_statuses": CONTACT_STATUSES, "counts": counts, "positions": pos,
             "contacts": list_contacts(api, vault, today), "due": due_items(api, vault, today, within=3),
-            "today": today.isoformat()}
+            "growth": list_growth(api, vault), "today": today.isoformat()}
 
 
 # ───────────────────────── HTTP ─────────────────────────
@@ -547,6 +590,8 @@ def handle_get(api, route, qs, vault):
         return scout_overview(api)
     if route == "/api/career/report":
         return read_report(api, one("name"))
+    if route == "/api/career/growth":
+        return read_growth(api, vault, one("id"))
     return None
 
 
