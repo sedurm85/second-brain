@@ -244,6 +244,21 @@ h1 .draft { font: 500 11px var(--font-mono); color: var(--news); border: 1px sol
 .sh-top .meta { font: 500 12px var(--font-mono); color: var(--muted); }
 .x { font-size: 20px; line-height: 1; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 4px 8px; }
 .md { font-size: 15px; line-height: 1.75; }
+/* CISO 트랙(2026-12-04) */
+.ciso-head { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; font-size: 14px; color: var(--ink-2); }
+.ciso-head .bar { flex: 1; max-width: 360px; height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.ciso-head .bar i { display: block; height: 100%; background: var(--accent); }
+.ciso-card { cursor: pointer; text-align: left; font: inherit; color: inherit; }
+.ciso-card:hover { border-color: var(--rule-strong); }
+.ciso-card .n { font: 600 12px var(--font-mono); color: var(--accent); }
+.ciso-card h3 { margin: 4px 0 6px; font-size: 16px; }
+.ciso-card p { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.ciso-card .ft { margin-top: auto; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.ciso-card .ft .done { color: var(--good); font-weight: 600; }
+.md details.ans { margin: 6px 0 14px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--accent-soft); }
+.md details.ans summary { cursor: pointer; padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.md details.ans > div { padding: 0 12px 8px; }
+.ciso-next { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 .md h2 { font-size: 17px; margin: 22px 0 8px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .md h2:first-child { border-top: 0; padding-top: 0; margin-top: 4px; }
 .md h3 { font-size: 15px; margin: 16px 0 6px; color: var(--exam); }
@@ -311,6 +326,7 @@ mark.hlk { background: linear-gradient(transparent 56%, rgba(61,220,132,.5) 0); 
     <button class="tab on" type="button" role="tab" data-v="today">오늘</button>
     <button class="tab" type="button" role="tab" data-v="full">CISA 전체 과정</button>
     <button class="tab" type="button" role="tab" data-v="sets">부과목</button>
+    <button class="tab" type="button" role="tab" data-v="ciso">CISO 트랙</button>
     <button class="tab" type="button" role="tab" data-v="gloss">용어집</button>
   </div>
 
@@ -333,6 +349,12 @@ mark.hlk { background: linear-gradient(transparent 56%, rgba(61,220,132,.5) 0); 
   <div id="v-sets" hidden>
     <div class="doms" id="sets"></div>
     <p class="note-s">부과목은 가져온 문제집이에요. 정답은 커뮤니티 최다 득표라 틀릴 수 있어서, 해설에 「정답 의심」 표시가 붙은 문제는 공식 문서로 한 번 더 확인하세요. 진도·오답 반복은 CISA와 같이 기록돼요. 새 문제집은 <code>brain.py study import &lt;html&gt; &lt;세트id&gt;</code>, 해설은 <code>study explain &lt;세트id&gt;</code>.</p>
+  </div>
+
+  <div id="v-ciso" hidden>
+    <div class="ciso-head" id="ciso-head"></div>
+    <div class="doms" id="ciso-list"></div>
+    <p class="note-s">시험이 아니라 실무 감각을 현장 수준으로 끌어올리는 교재예요(시험은 CISA 하나). 모듈마다 핵심 개념 · 실무 장면 · 내 경험과 연결 · 첫 2주 체크리스트 · 면접 질문 · 판단형 문제 순서예요. 판단형 문제는 먼저 생각해 보고 정답을 펼쳐 보세요. 법령 수치는 작성 시점 기준이라 실제 업무에 쓸 땐 원문을 한 번 더 확인하세요.</p>
   </div>
 
   <div id="v-gloss" hidden>
@@ -688,10 +710,55 @@ mark.hlk { background: linear-gradient(transparent 56%, rgba(61,220,132,.5) 0); 
   document.querySelectorAll(".tab").forEach(function (t) {
     t.addEventListener("click", function () {
       document.querySelectorAll(".tab").forEach(function (x) { x.classList.toggle("on", x === t); });
-      ["today", "full", "sets", "gloss"].forEach(function (v) { $("v-" + v).hidden = t.dataset.v !== v; });
+      ["today", "full", "sets", "ciso", "gloss"].forEach(function (v) { $("v-" + v).hidden = t.dataset.v !== v; });
       if (t.dataset.v === "gloss") renderGloss();
     });
   });
+
+  /* ───── CISO 트랙 ───── */
+  function cisoMd(src) {
+    var lines = String(src || "").replace(/^#\s+[^\n]*\n/, "").replace(/^####+\s/gm, "### ").replace(/^(\s*)[-*]\s+\[ \]\s*/gm, "$1- ☐ ").replace(/^(\s*)[-*]\s+\[x\]\s*/gim, "$1- ☑ ").split("\n");
+    var out = [], buf = [], ans = false, inJudge = false;
+    function flush() { if (!buf.length) return; var h = md(buf.join("\n")); out.push(ans ? '<details class="ans"><summary>정답과 해설 보기</summary><div>' + h + "</div></details>" : h); buf = []; }
+    lines.forEach(function (l) {
+      if (/^##\s/.test(l)) { flush(); ans = false; inJudge = /판단형/.test(l); buf.push(l); return; }
+      var end = /^###\s/.test(l) || /^-{3,}\s*$/.test(l) || /^\s*\*\*\s*(문제|문항|Q)\s*\d/.test(l);
+      if (ans && end) { flush(); ans = false; }
+      if (inJudge && !ans && /^\s*([-*]\s*)?\**\s*정답/.test(l)) { flush(); ans = true; }
+      buf.push(l);
+    });
+    flush();
+    return out.join("");
+  }
+  function renderCiso(d) {
+    var m = d.ciso || [], done = m.filter(function (x) { return x.read; }).length, pct = m.length ? Math.round(done * 100 / m.length) : 0;
+    $("ciso-head").innerHTML = m.length ? '<span>읽음 ' + done + " / " + m.length + '</span><div class="bar" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' : "";
+    $("ciso-list").innerHTML = m.length ? m.map(function (x) {
+      return '<button type="button" class="dom ciso-card" data-ciso="' + esc(x.id) + '"><span class="n">모듈 ' + x.order + '</span><h3>' + esc(x.title) + "</h3><p>" + esc(x.summary) + '</p><span class="ft"><span>약 ' + (x.minutes || "–") + "분</span>" + (x.read ? '<span class="done">읽음 ' + esc(x.read.slice(5).replace("-", "/")) + "</span>" : "<span>안 읽음</span>") + "</span></button>";
+    }).join("") : '<p class="note-s">교재를 준비하고 있어요.</p>';
+    $("ciso-list").querySelectorAll("[data-ciso]").forEach(function (b) { b.addEventListener("click", function () { openCiso(b.dataset.ciso); }); });
+  }
+  function cisoNextPanel(d) {
+    var m = d.ciso || [], next = m.filter(function (x) { return !x.read; })[0];
+    if (!m.length || !$("today-grid")) return;
+    var sec = document.createElement("section");
+    sec.className = "panel"; sec.setAttribute("aria-label", "CISO 트랙");
+    sec.innerHTML = '<div class="ph"><h2>CISO 트랙</h2><small>읽음 ' + m.filter(function (x) { return x.read; }).length + " / " + m.length + "</small></div>" +
+      (next ? '<div class="ciso-next"><span>다음: 모듈 ' + next.order + " " + esc(next.title) + " · 약 " + (next.minutes || "–") + '분</span><button class="btn" type="button" id="ciso-go">이어 읽기</button></div>' : "<p>9개 모듈을 모두 읽었어요. 판단형 문제만 다시 풀어 봐도 좋아요.</p>");
+    $("today-grid").appendChild(sec);
+    if (next) $("ciso-go").addEventListener("click", function () { openCiso(next.id); });
+  }
+  function openCiso(id) {
+    api("/api/study/ciso?id=" + encodeURIComponent(id)).then(function (c) {
+      openOv('<div class="sh-top"><div><div class="meta">CISO 트랙 · 모듈 ' + c.order + " · 약 " + (c.minutes || "–") + "분" + (c.updated ? " · " + esc(c.updated) + " 작성" : "") + "</div><h2>" + esc(c.title) + '</h2></div><button class="x" type="button" aria-label="닫기">×</button></div>' +
+        '<div class="md">' + cisoMd(c.text) + "</div>" +
+        '<div class="sh-act"><button class="btn line" type="button" id="ciso-read">' + (c.read ? "읽음 " + esc(c.read) + " · 취소" : "다 읽었어요") + "</button></div>");
+      $("ciso-read").addEventListener("click", function () {
+        var b = $("ciso-read"); b.disabled = true;
+        api("/api/study/ciso-read", { id: c.id, undo: !!c.read }).then(function (r) { c.read = r.read; b.disabled = false; b.textContent = r.read ? "읽음 " + r.read + " · 취소" : "다 읽었어요"; }).catch(function (e) { b.disabled = false; console.error("[공부방] CISO 읽음 기록 실패", e); });
+      });
+    }).catch(function (e) { alertBox(e.message); });
+  }
 
   function load() {
     return api("/api/study").then(function (d) {
@@ -702,7 +769,7 @@ mark.hlk { background: linear-gradient(transparent 56%, rgba(61,220,132,.5) 0); 
       $("st-today").textContent = d.today_answered; $("st-unit").textContent = unit.n + "/" + d.units.length; $("st-streak").textContent = d.streak + "일";
       var pc = d.pace;
       $("st-dday").textContent = "D-" + pc.d_day; $("st-target").textContent = "CISA " + pc.target.slice(5).replace("-", "/") + " · " + pc.status;
-      renderUnits(d); renderToday(d); renderFull(d); renderSets(d);
+      renderUnits(d); renderToday(d); renderFull(d); renderSets(d); renderCiso(d); cisoNextPanel(d);
     }).catch(function (e) { $("today-line").textContent = "불러오지 못했어요: " + e.message; console.error("[공부방] 불러오기 실패", e); });
   }
   token().then(load);

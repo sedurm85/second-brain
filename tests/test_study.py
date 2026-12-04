@@ -64,6 +64,26 @@ print(json.dumps({"concept_md": "## 핵심 한 줄\\n" + "개념 " * 500, "terms
         os.environ["SECOND_BRAIN_ASK_CMD"] = sys.executable + " " + str(fake)
         self.today = date.today()
 
+
+    def test_ciso_track(self):
+        d = self.vault / "study" / "ciso"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "02-거버넌스.md").write_text("---\ntitle: 거버넌스\norder: 2\nsummary: 보고\nminutes: 40\n---\n# 거버넌스\n본문", encoding="utf-8")
+        (d / "01-사고대응.md").write_text("---\ntitle: 사고 대응\norder: 1\nminutes: 50\n---\n# 사고 대응\n## 6. 판단형 문제\n**정답**: B", encoding="utf-8")
+        items = study.overview(self.vault)["ciso"]
+        self.assertEqual([m["id"] for m in items], ["01-사고대응", "02-거버넌스"])
+        self.assertEqual(items[0]["minutes"], 50)
+        self.assertIsNone(items[0]["read"])
+        doc = study.ciso_payload(self.vault, "01-사고대응")
+        self.assertIn("판단형 문제", doc["text"])
+        self.assertNotIn("order:", doc["text"])
+        study.mark_ciso_read(self.vault, "01-사고대응", today=date(2026, 12, 4))
+        self.assertEqual(study.list_ciso(self.vault)[0]["read"], "2026-12-04")
+        study.mark_ciso_read(self.vault, "01-사고대응", undo=True)
+        self.assertIsNone(study.list_ciso(self.vault)[0]["read"])
+        for bad in ("../x", "", ".h", "없음"):
+            with self.assertRaises(study.StudyError):
+                study.ciso_payload(self.vault, bad)
     def tearDown(self):
         for k, v in self._old.items():
             if v is None:

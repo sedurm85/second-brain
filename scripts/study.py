@@ -123,6 +123,7 @@ def load_progress(vault):
     p.setdefault("field", {"unit": 1, "covered": []})
     p.setdefault("mocks", [])
     p.setdefault("plan", {"target": DEFAULT_TARGET, "start": date.today().isoformat()})
+    p.setdefault("ciso_read", {})
     # 조각 '읽음' 게이트 도입(2026-11-17): seen 없는 과거 조각은 본 것으로, 오늘 조각만 안 본 것으로 둔다.
     _today = date.today().isoformat()
     for c in p["field"].get("covered", []):
@@ -928,6 +929,70 @@ def highlight_set(api, vault, sid, limit=None, batch=8):
 
 # ───────────────────────── 화면용 묶음 ─────────────────────────
 
+# ───────── CISO 트랙(2026-12-04): 실무 감각 회복용 풀버전 교재 ─────────
+# study/ciso/NN-slug.md — 프론트매터 title·order·summary·minutes·updated + 본문. 시험 아님(시험은 CISA 하나).
+_FM = re.compile(r"\A---\n(.*?)\n---\n?", re.S)
+
+
+def ciso_dir(vault):
+    return root(vault) / "ciso"
+
+
+def _ciso_parse(path):
+    text = path.read_text(encoding="utf-8")
+    meta, body = {}, text
+    m = _FM.match(text)
+    if m:
+        body = text[m.end():]
+        for line in m.group(1).splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                meta[k.strip()] = v.strip().strip('"')
+    try:
+        order = int(meta.get("order") or 99)
+    except ValueError:
+        order = 99
+    try:
+        minutes = int(meta.get("minutes") or 0)
+    except ValueError:
+        minutes = 0
+    return {"id": path.stem, "title": meta.get("title") or path.stem, "order": order, "summary": meta.get("summary", ""),
+            "minutes": minutes, "updated": meta.get("updated", ""), "chars": len(body)}, body
+
+
+def list_ciso(vault, p=None):
+    p = p or load_progress(vault)
+    d = ciso_dir(vault)
+    items = [dict(_ciso_parse(f)[0], read=p["ciso_read"].get(f.stem)) for f in sorted(d.glob("*.md"))] if d.is_dir() else []
+    return sorted(items, key=lambda m: (m["order"], m["id"]))
+
+
+def _ciso_path(vault, mid):
+    mid = str(mid or "").strip()
+    if not mid or "/" in mid or "\\" in mid or mid.startswith("."):
+        raise StudyError("잘못된 모듈이에요")
+    path = ciso_dir(vault) / f"{mid}.md"
+    if not path.is_file():
+        raise StudyError(f"{mid} 모듈을 찾을 수 없어요")
+    return path
+
+
+def ciso_payload(vault, mid):
+    meta, body = _ciso_parse(_ciso_path(vault, mid))
+    return dict(meta, text=body, read=load_progress(vault)["ciso_read"].get(meta["id"]))
+
+
+def mark_ciso_read(vault, mid, undo=False, today=None):
+    _ciso_path(vault, mid)
+    p = load_progress(vault)
+    if undo:
+        p["ciso_read"].pop(mid, None)
+    else:
+        p["ciso_read"][mid] = (today or date.today()).isoformat()
+    save_progress(vault, p)
+    return {"ok": True, "read": p["ciso_read"].get(mid)}
+
+
 def overview(vault, today=None):
     today = today or date.today()
     p = load_progress(vault)
@@ -963,6 +1028,7 @@ def overview(vault, today=None):
         "mocks": p["mocks"][-5:], "readiness": readiness(p), "pace": pace(p, today),
         "reviewed": sum(1 for c in ORDER if (load_chapter(vault, c) or {}).get("reviewed")),
         "sets": list_sets(vault, p, today),
+        "ciso": list_ciso(vault, p),
         "exam": {"name": "CISA", "questions": 150, "minutes": 240, "pass": "450 / 800", "language": "한국어 가능", "where": "PSI 시험장 또는 집에서 원격 감독"},
     }
 
@@ -1062,6 +1128,8 @@ def handle_get(api, route, qs, vault):
         return piece_history(vault)
     if route == "/api/study/piece":
         return piece_at(vault, one("i"))
+    if route == "/api/study/ciso":
+        return ciso_payload(vault, one("id"))
     return None
 
 
@@ -1078,6 +1146,8 @@ def handle_post(api, route, body, vault):
         return record_mock(vault, body.get("mode"), body.get("score", 0), body.get("total", 0))
     if route == "/api/study/set-answer":
         return record_set_answer(vault, body.get("set"), body.get("n"), body.get("picks"))
+    if route == "/api/study/ciso-read":
+        return mark_ciso_read(vault, body.get("id"), bool(body.get("undo")))
     if route == "/api/study/note":
         return save_news_note(api, vault, date.today(), body.get("index"))
     return None
