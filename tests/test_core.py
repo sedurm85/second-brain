@@ -55,10 +55,10 @@ class CoreTest(unittest.TestCase):
             return r.status, r.headers.get("Content-Type", ""), r.read()
 
     def test_core_route_and_name(self):
-        st, ct, body = self.get("/core")
+        st, ct, body = self.get("/core")  # 폐쇄: 보드로 리다이렉트
         self.assertEqual(st, 200)
         self.assertIn("text/html", ct)
-        self.assertIn("세컨드브레인 코어", body.decode("utf-8"))
+        self.assertNotIn("세컨드브레인 코어", body.decode("utf-8"))
         st, _, body = self.get("/api/session")
         self.assertEqual(json.loads(body)["assistant_name"], "자비스")
 

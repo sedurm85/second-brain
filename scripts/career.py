@@ -455,8 +455,33 @@ def scout_overview(api, limit=8):
                 head = ""
             reports.append({"name": f.name, "path": str(f), "title": head,
                             "modified": datetime.fromtimestamp(f.stat().st_mtime).strftime("%Y-%m-%d %H:%M")})
-    return {"result_updated": updated, "lines": lines, "reports": reports,
+    return {"result_updated": updated, "lines": lines, "reports": reports, "summary": scout_summary(res, rep),
             "result_path": str(res), "reports_dir": str(rep)}
+
+
+def scout_summary(res, rep):
+    """커리어 탭 상단 한 줄: 최신 리포트 날짜·결론 첫 줄·그날 수집 건수. 리포트를 안 열어도 오늘 몇 건 봤는지 보이게."""
+    out = {"date": "", "report": "", "headline": "", "collected": None}
+    files = sorted(rep.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*.md")) if rep.is_dir() else []
+    if files:
+        f = files[-1]
+        out["date"], out["report"] = f.name[:10], f.name
+        in_concl = False
+        for ln in f.read_text(encoding="utf-8", errors="replace").split("\n"):
+            if ln.startswith("## "):
+                if in_concl:
+                    break
+                in_concl = "결론" in ln
+                continue
+            s = ln.strip()
+            if in_concl and s and s[0] in "-*·•":
+                out["headline"] = re.sub(r"\*\*", "", s.lstrip("-*·• ")).strip()[:160]
+                break
+    if res.is_file():
+        for sec in parse_scout(res.read_text(encoding="utf-8", errors="replace"))[:1]:
+            if not out["date"] or sec["date"] == out["date"]:
+                out["collected"] = len(sec["items"])
+    return out
 
 
 def read_report(api, name):

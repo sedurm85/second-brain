@@ -1,7 +1,10 @@
 """코어(web/core.html, "/core") 브라우저 회귀."""
+import unittest
+
 from ._base import E2ETestCase
 
 
+@unittest.skip("코어 화면 폐쇄(2026-12-09) — /core는 보드로 리다이렉트")
 class CoreTest(E2ETestCase):
     def test_01_ask_today_caption_mentions_schedule(self):
         pg = self.page("/core")

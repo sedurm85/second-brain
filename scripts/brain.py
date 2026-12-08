@@ -3962,8 +3962,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
             vault, today = self.server.vault, self.server.today or date.today()
             if route in ("/", "/index.html"):
                 return self._static("index.html")
-            if route in ("/core", "/core.html"):
-                return self._static("core.html")
+            if route in ("/core", "/core.html"):  # 2026-12-09 폐쇄(음성 비서 미사용) — 보드로 돌려보냄, core.html은 보존
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
             if route in ("/office", "/office.html"):
                 return self._static("office.html")
             if route in ("/report", "/report.html"):

@@ -128,6 +128,12 @@ class CareerTest(unittest.TestCase):
         self.assertEqual(s["lines"][2]["url"], "https://example.com/0")  # 스킴 없는 주소도 링크로
         self.assertEqual(s["reports"][0]["title"], "10/20 리포트")
         self.assertIn("본문", career.read_report(brain, "2026-10-20.md")["text"])
+        self.assertEqual(s["summary"], {"date": "2026-10-20", "report": "2026-10-20.md", "headline": "", "collected": 2})
+        (self.home / "reports" / "2026-10-21.md").write_text(
+            "# 리포트\n\n## 결론 (3분 요약)\n\n- **지원 권장(70+) 1건.** 가나다 보안 리드\n- 둘째\n\n## 다음\n- 무시\n", encoding="utf-8")
+        m = career.scout_overview(brain)["summary"]
+        self.assertEqual((m["date"], m["headline"]), ("2026-10-21", "지원 권장(70+) 1건. 가나다 보안 리드"))
+        self.assertIsNone(m["collected"])  # 수집 구간 날짜가 리포트와 다르면 건수 비움
         with self.assertRaises(career.CareerError):
             career.read_report(brain, "../../x.md")
 

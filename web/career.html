@@ -134,6 +134,9 @@ details.more > summary { cursor: pointer; color: var(--ink-2); font-size: 13px; 
 .contact .reply.late { color: var(--st-crit); } .contact .reply.soon { color: var(--st-warn); }
 .contact .last { font-size: 12.5px; color: var(--ink-2); }
 
+.scout-sum { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line, rgba(127,127,127,.25)); font-size: 13px; }
+.scout-sum b { font-weight: 600; }
+.scout-sum .hl { color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; flex: 1 1 320px; }
 .scout li { margin: 4px 0; font-size: 13px; }
 .scout .row { display: flex; gap: 8px; align-items: baseline; }
 .scout .row span { min-width: 0; overflow-wrap: anywhere; }
@@ -233,13 +236,14 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 <header class="topbar">
   <div class="brand">커리어 <small>헤드헌터 데스크</small></div>
   <nav class="topnav" aria-label="화면 이동">
-    <a href="/">보드</a><a href="/core">코어</a><a href="/office">사무실</a><a href="/report">리포트</a><a href="/studio">글 공방</a><a href="/career" aria-current="page">커리어</a><a href="/study">공부방</a>
+    <a href="/">보드</a><a href="/office">사무실</a><a href="/report">리포트</a><a href="/studio">글 공방</a><a href="/career" aria-current="page">커리어</a><a href="/study">공부방</a>
   </nav>
   <div class="top-status" id="topStatus" aria-live="polite">불러오는 중…</div>
 </header>
 
 <section class="strip" id="strip" aria-label="상태별 포지션 수"></section>
 <section class="due" id="due" aria-live="polite"></section>
+<section class="scout-sum" id="scoutSum" aria-live="polite" hidden></section>
 
 <main class="desk">
   <div class="stack">
@@ -433,6 +437,19 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
     }).catch(function (e) { $("topStatus").textContent = "불러오기 실패: " + e.message; });
   }
 
+  function renderScoutSum(m) {
+    var el = $("scoutSum");
+    if (!m || !m.date) { el.hidden = true; return; }
+    var cards = (S.data ? S.data.positions : []).filter(function (p) {
+      return p.created === m.date && /잡스카우트/.test(p.source || "");
+    }).length;
+    el.innerHTML = "<b>잡스카우트 " + esc(m.date.slice(5)) + "</b>" +
+      "<span>수집 " + (m.collected == null ? "-" : m.collected) + "건 · 새 카드 " + cards + "건</span>" +
+      (m.headline ? '<span class="hl">' + esc(m.headline) + "</span>" : "") +
+      '<button type="button" class="btn sm ghost" data-report="' + esc(m.report) + '">리포트</button>';
+    el.hidden = false;
+  }
+
   function loadScout() {
     api("/api/career/scout").then(function (s) {
       $("scoutUpdated").textContent = s.result_updated ? "결과 갱신 " + s.result_updated : "결과 파일 없음";
@@ -447,6 +464,7 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
               : ' <button type="button" class="btn sm ghost" data-raise="' + i + '">카드로</button>') + "</div></li>";
       }).join("") || '<li class="empty">최근 결과가 없어요.</li>';
       S.scout = s;
+      renderScoutSum(s.summary);
       $("reports").innerHTML = s.reports.map(function (r) {
         return '<button type="button" data-report="' + esc(r.name) + '"><span class="d mono">' + esc(r.modified.slice(0, 10)) + '</span><span class="t">' + esc(r.title || r.name) + "</span></button>";
       }).join("") || '<p class="empty">리포트가 없어요.</p>';
