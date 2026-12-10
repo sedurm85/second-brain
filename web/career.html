@@ -418,7 +418,12 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
   }
   function openGrowth(id) {
     api("/api/career/growth?id=" + encodeURIComponent(id)).then(function (g) {
-      openDrawer(g.title, '<article class="md">' + md(g.text) + "</article>");
+      var done = g.status === "완료";
+      var btn = g.kind === "강의" ? '<div class="gr-done" style="margin:18px 0 8px;display:flex;gap:10px;align-items:center">' +
+        '<button type="button" class="btn' + (done ? " ghost" : "") + '" data-growth-done="' + esc(g.id) + '" data-done="' + (done ? "0" : "1") + '">' +
+        (done ? "완료 취소" : "예행 연습 완료") + "</button>" +
+        '<small style="color:var(--muted)">' + (done ? "완료한 편이에요. 진도에 반영됐어요." : "끝의 예행 연습을 했다면 눌러 주세요. 진도가 올라가요.") + "</small></div>" : "";
+      openDrawer(g.title, '<article class="md">' + md(g.text) + "</article>" + btn);
     }).catch(alertLine);
   }
 
@@ -627,6 +632,13 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 
   /* ───── 이벤트 ───── */
   document.addEventListener("click", function (e) {
+    var gd = e.target.closest("[data-growth-done]");
+    if (gd) {
+      gd.disabled = true;
+      return post("/api/career/growth", { id: gd.dataset.growthDone, done: gd.dataset.done === "1" })
+        .then(function () { return load(); }).then(function () { openGrowth(gd.dataset.growthDone); })
+        .catch(function (err) { gd.disabled = false; alertLine(err); });
+    }
     var gb = e.target.closest("[data-growth]");
     if (gb) return openGrowth(gb.dataset.growth);
     var t = e.target.closest("[data-filter],[data-open-position],[data-open-contact],[data-report],[data-raise]");

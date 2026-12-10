@@ -587,6 +587,23 @@ def read_growth(api, vault, gid):
     return {**item, "text": body}
 
 
+def set_growth_done(api, vault, gid, done=True):
+    """강의 연습 완료 표시(12-10): status 완료(+done 날짜) ↔ 연습 전. 진도 막대는 완료만 센다."""
+    read_growth(api, vault, gid)  # id 검증
+    path = _growth_dir(vault) / f"{str(gid).strip()}.md"
+    meta, body = _read(api, path)
+    if meta.get("kind") not in (None, "", "강의"):
+        raise CareerError("강의만 완료 표시할 수 있어요")
+    if done:
+        meta["status"], meta["done"] = "완료", _today().isoformat()
+    else:
+        meta["status"] = "연습 전"
+        meta.pop("done", None)
+    api.write_note(path, meta, body)
+    _commit(api, vault, f"career: growth {gid} {'done' if done else 'undo'}")
+    return _growth_item(api, path)[0]
+
+
 def overview(api, vault, today=None):
     today = today or _today()
     pos = list_positions(api, vault, today)
@@ -651,4 +668,6 @@ def handle_post(api, route, body, vault):
         raise CareerError("action은 add · update · log")
     if route == "/api/career/profile":
         return save_profile(api, vault, body.get("text"))
+    if route == "/api/career/growth":
+        return {"ok": True, "growth": set_growth_done(api, vault, body.get("id"), bool(body.get("done", True)))}
     return None
