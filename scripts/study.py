@@ -1064,7 +1064,8 @@ def set_sample(vault, p=None, today=None, n=2):
     sample = sorted(rnd.sample(pool, min(n, len(pool))), key=lambda q: q["n"])
     return {"id": s["id"], "title": s.get("title", s["id"]), "total": len(qs), "tried": tried,
             "questions": [{"n": q["n"], "stem": q["stem"], "options": q["options"], "answer": q["answer"],
-                           "why": q.get("why", ""), "doubt": q.get("doubt", "")} for q in sample]}
+                           "why": q.get("why", ""), "doubt": q.get("doubt", ""), "dist": q.get("dist", ""), "url": q.get("url", ""),
+                           "focus": q.get("focus", []), "keyspan": q.get("keyspan", [])} for q in sample]}
 
 
 def overview(vault, today=None):

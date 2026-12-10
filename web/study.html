@@ -421,12 +421,10 @@ mark.hlk { background: linear-gradient(transparent 56%, rgba(61,220,132,.5) 0); 
     return out.join("");
   }
 
-  function setPeek(q) {  // 부과목 맛보기: 채점 없이 읽고, 눌러서 정답·해설 (진도에 안 쌓임)
-    return '<div class="q"><div class="qh"><span>Q' + q.n + "</span>" + (q.answer.length > 1 ? '<span class="trap">' + q.answer.length + "개 정답</span>" : "") + '</div><p class="stem">' + esc(q.stem) + '</p><div class="opts">' +
-      q.options.map(function (o) { return '<div class="opt" style="cursor:default"><b>' + esc(o.k) + "</b>" + esc(o.text) + "</div>"; }).join("") +
-      '</div><details class="bq" style="margin-top:8px"><summary>정답·해설 보기</summary>' +
-      (q.doubt ? '<div class="doubt">정답 의심 — ' + inline(q.doubt) + "</div>" : "") +
-      '<div class="exp on"><strong>정답 ' + q.answer.join(", ") + ".</strong> " + (q.why ? inline(q.why) : "해설은 부과목 탭에서 볼 수 있어요.") + "</div></details></div>";
+  function setPeek(q) {  // 부과목 맛보기: 외우기용 — 전체 훑어보기와 같은 하이라이트(지문·정답)를 그대로 펼쳐 보여준다(풀지 않음)
+    return '<div class="q"><div class="qh"><span>Q' + q.n + "</span>" + (q.answer.length > 1 ? '<span class="trap">' + q.answer.length + "개 정답</span>" : "") + '</div><p class="stem">' + markSpans(q.stem, q.focus, "hl") + '</p><div class="opts">' +
+      q.options.map(function (o) { var right = q.answer.indexOf(o.k) >= 0; return '<div class="opt' + (right ? " right" : "") + '" style="cursor:default"><b>' + esc(o.k) + "</b>" + (right ? markSpans(o.text, q.keyspan, "hlk") : esc(o.text)) + "</div>"; }).join("") +
+      "</div>" + reveal(q, []) + "</div>";
   }
 
   /* ── 오늘 ── */
@@ -489,7 +487,7 @@ mark.hlk { background: linear-gradient(transparent 56%, rgba(61,220,132,.5) 0); 
     if (ss && ss.questions && ss.questions.length) {
       awsPanel = '<section class="panel exam"><div class="ph"><h2>부과목 맛보기 · ' + esc(ss.title) + '</h2><small>답만 익히면 되는 시험 · ' + ss.tried + "/" + ss.total + ' 풀었어요</small></div><div id="aws-s">' +
         ss.questions.map(setPeek).join("") +
-        '</div><div class="score"><span>가볍게 두 문제만 — 오늘 조금이라도</span><button class="btn line" type="button" id="aws-go">부과목 전체 →</button></div></section>';
+        '</div><div class="score"><span>외우기용 · 지문·정답 하이라이트 그대로예요</span><button class="btn line" type="button" id="aws-go">부과목 전체 →</button></div></section>';
     }
     g.innerHTML = '<section class="panel news"><div class="ph"><h2>오늘의 보안 뉴스</h2><small>' + (day.news || []).length + "건 · CISO 관점</small></div>" + news + "</section>" +
       '<section class="panel field"><div class="ph"><h2>실무감 · ' + (day.unit || "") + "단원 " + esc(unit.title || "") + "</h2><small>" + esc(unit.map || "") + "</small></div>" + piece + pf + "</section>" + termPanel +
