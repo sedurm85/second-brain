@@ -1043,7 +1043,7 @@ def today_terms(vault, day, limit=5):
     return [{k: v for k, v in t.items() if k != "_pos"} for t in out[:limit]]
 
 
-def set_sample(vault, p=None, today=None, n=2):
+def set_sample(vault, p=None, today=None, n=4):
     """부과목(가져온 문제집)에서 오늘치 '맛보기' 문제 몇 개. 메인에서 한 입 보여 줘 부담 없이 당기려는 용도.
     아직 안 푼 문제를 먼저 뽑되, 하루 동안은 같은 문제가 나오도록 날짜로 시드를 고정한다."""
     today = today or date.today()
