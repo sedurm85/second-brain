@@ -1018,8 +1018,9 @@ def today_terms(vault, day, limit=5):
     for cid in cids:
         for t in (load_chapter(vault, cid) or {}).get("terms", []):
             en = t.get("en", "") or ""
+            abbrs = re.findall(r"\(([A-Za-z][A-Za-z0-9/·\-]*)\)", en)  # 괄호 속 약어 (BCP/DR → BCP, DR)
             toks = []
-            for a in re.findall(r"\(([A-Za-z][A-Za-z0-9/·\-]*)\)", en):  # 괄호 속 약어 (BCP/DR → BCP, DR)
+            for a in abbrs:
                 toks += [a] + a.split("/")
             bare = re.sub(r"\s*\([^)]*\)", "", en).strip()  # 괄호 뺀 영문구 (Parallel Testing)
             if len(bare) >= 5:
@@ -1031,8 +1032,11 @@ def today_terms(vault, day, limit=5):
                 m = re.search(r"(?<![A-Za-z])" + re.escape(tok) + r"(?![A-Za-z])", hay, re.I)
                 if m:
                     pos = m.start() if pos is None else min(pos, m.start())
-            if pos is None or t.get("ko") in seen:
+            # 같은 약어(RTO 등)가 챕터마다 한글명만 달리 등록된 중복을 접는다
+            key = next((a.upper() for a in abbrs if a), t.get("ko"))
+            if pos is None or key in seen or t.get("ko") in seen:
                 continue
+            seen.add(key)
             seen.add(t.get("ko"))
             out.append({"ko": t.get("ko", ""), "en": en, "desc": t.get("desc", ""), "chapter": cid, "_pos": pos})
     out.sort(key=lambda x: x["_pos"])

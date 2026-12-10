@@ -67,7 +67,7 @@ body {
 }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
-.wrap { max-width: 1320px; margin: 0 auto; padding: 24px 28px 64px; }
+.wrap { max-width: none; margin: 0 auto; padding: 24px 28px 64px; }
 
 /* 상단 */
 .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 20px; }
@@ -91,8 +91,10 @@ h1 .draft { font: 500 11px var(--font-mono); color: var(--news); border: 1px sol
 .unit .hot { position: absolute; right: 7px; bottom: 6px; font: 500 10px var(--font-mono); color: var(--field); opacity: .8; }
 @keyframes pulse { 50% { opacity: .35; } }
 
-/* 3단 그리드 */
-.grid { display: grid; grid-template-columns: 1fr 1.25fr 1.05fr; gap: 18px; align-items: start; }
+/* 오늘 패널 — 폭에 맞춰 열 수가 느는 메이슨리 흐름(최대 4열, 짧은 카드 밑에 빈칸이 안 생김) */
+.grid { columns: 4 360px; column-gap: 18px; }
+.grid > .panel { break-inside: avoid; -webkit-column-break-inside: avoid; margin: 0 0 18px; }
+.grid > .empty { column-span: all; }
 .panel { background: var(--glass), var(--surface); box-shadow: var(--glass-edge), var(--panel-shadow); border: 1px solid var(--rule); border-radius: var(--rp); padding: 18px 18px 20px; }
 .ph { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .ph h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
@@ -191,7 +193,7 @@ h1 .draft { font: 500 11px var(--font-mono); color: var(--news); border: 1px sol
 .qk.ghosty b { color: var(--ink-2); font-size: 18px; font-family: var(--font-sans); }
 .exam-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2); padding: 10px 14px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--surface); margin-bottom: 16px; }
 .exam-facts b { color: var(--muted); font-weight: 600; margin-right: 4px; }
-.doms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.doms { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
 .dom { background: var(--glass), var(--surface); box-shadow: var(--glass-edge), var(--panel-shadow); border: 1px solid var(--rule); border-radius: var(--rp); padding: 16px 16px 12px; display: flex; flex-direction: column; }
 .dom.cur { border-color: var(--exam); }
 .dom header { display: flex; align-items: baseline; gap: 8px; }
@@ -216,8 +218,8 @@ h1 .draft { font: 500 11px var(--font-mono); color: var(--news); border: 1px sol
 .foot { margin-top: 22px; color: var(--muted); font-size: 12.5px; }
 .foot ol { padding-left: 18px; margin: 6px 0 0; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 1100px) { .grid { grid-template-columns: 1fr 1fr; } .grid .exam { grid-column: 1 / -1; } .units { grid-template-columns: repeat(5, 1fr); } }
-@media (max-width: 720px) { .wrap { padding: 16px; } .grid, .duo, .view, .ladder { grid-template-columns: 1fr; } .units { grid-template-columns: repeat(2, 1fr); } .ladder div { border-left: 0; border-top: 1px solid var(--rule); } }
+@media (max-width: 1100px) { .units { grid-template-columns: repeat(5, 1fr); } }
+@media (max-width: 720px) { .wrap { padding: 16px; } .grid { columns: 1; } .duo, .view, .ladder { grid-template-columns: 1fr; } .units { grid-template-columns: repeat(2, 1fr); } .ladder div { border-left: 0; border-top: 1px solid var(--rule); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 
@@ -301,7 +303,7 @@ details.bq summary { cursor: pointer; font-size: 14px; }
 details.bq .tag2 { font: 500 11px var(--font-mono); margin-right: 6px; }
 mark.hl { background: linear-gradient(transparent 56%, rgba(255,201,84,.48) 0); color: inherit; border-radius: 2px; padding: 0 1px; font-weight: 600; }
 mark.hlk { background: linear-gradient(transparent 56%, rgba(61,220,132,.5) 0); color: inherit; border-radius: 2px; padding: 0 1px; font-weight: 700; }
-.gl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 18px; }
+.gl { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 18px; }
 @media (max-width: 1100px) { .gl { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 720px) { .gl, .terms { grid-template-columns: 1fr; } }
 </style>
