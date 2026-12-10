@@ -419,6 +419,14 @@ mark.hlk { background: linear-gradient(transparent 56%, rgba(61,220,132,.5) 0); 
     return out.join("");
   }
 
+  function setPeek(q) {  // 부과목 맛보기: 채점 없이 읽고, 눌러서 정답·해설 (진도에 안 쌓임)
+    return '<div class="q"><div class="qh"><span>Q' + q.n + "</span>" + (q.answer.length > 1 ? '<span class="trap">' + q.answer.length + "개 정답</span>" : "") + '</div><p class="stem">' + esc(q.stem) + '</p><div class="opts">' +
+      q.options.map(function (o) { return '<div class="opt" style="cursor:default"><b>' + esc(o.k) + "</b>" + esc(o.text) + "</div>"; }).join("") +
+      '</div><details class="bq" style="margin-top:8px"><summary>정답·해설 보기</summary>' +
+      (q.doubt ? '<div class="doubt">정답 의심 — ' + inline(q.doubt) + "</div>" : "") +
+      '<div class="exp on"><strong>정답 ' + q.answer.join(", ") + ".</strong> " + (q.why ? inline(q.why) : "해설은 부과목 탭에서 볼 수 있어요.") + "</div></details></div>";
+  }
+
   /* ── 오늘 ── */
   function renderUnits(d) {
     $("units").innerHTML = d.units.map(function (u) {
@@ -472,12 +480,22 @@ mark.hlk { background: linear-gradient(transparent 56%, rgba(61,220,132,.5) 0); 
       '<button class="btn line" type="button" id="pc-prev">이전 조각 다시 보기</button></div>' : "";
     var qs = day.questions || [];
     var right = qs.filter(function (q) { return day.answered && day.answered[q.id] === true; }).length;
+    var tt = d.today_terms || [];
+    var termPanel = tt.length ? '<section class="panel field"><div class="ph"><h2>오늘 짚고 가는 용어</h2><small>오늘 글에 나온 핵심어 ' + tt.length + "개 · 용어집에도 있어요</small></div><div class=\"terms\">" +
+      tt.map(function (t) { return '<div class="term"><b>' + esc(t.ko) + "</b><i>" + esc(t.en || "") + (t.chapter ? " · " + esc(t.chapter) : "") + "</i><p>" + esc(t.desc || "") + "</p></div>"; }).join("") + "</div></section>" : "";
+    var ss = d.set_sample, awsPanel = "";
+    if (ss && ss.questions && ss.questions.length) {
+      awsPanel = '<section class="panel exam"><div class="ph"><h2>부과목 맛보기 · ' + esc(ss.title) + '</h2><small>답만 익히면 되는 시험 · ' + ss.tried + "/" + ss.total + ' 풀었어요</small></div><div id="aws-s">' +
+        ss.questions.map(setPeek).join("") +
+        '</div><div class="score"><span>가볍게 두 문제만 — 오늘 조금이라도</span><button class="btn line" type="button" id="aws-go">부과목 전체 →</button></div></section>';
+    }
     g.innerHTML = '<section class="panel news"><div class="ph"><h2>오늘의 보안 뉴스</h2><small>' + (day.news || []).length + "건 · CISO 관점</small></div>" + news + "</section>" +
-      '<section class="panel field"><div class="ph"><h2>실무감 · ' + (day.unit || "") + "단원 " + esc(unit.title || "") + "</h2><small>" + esc(unit.map || "") + "</small></div>" + piece + pf + "</section>" +
+      '<section class="panel field"><div class="ph"><h2>실무감 · ' + (day.unit || "") + "단원 " + esc(unit.title || "") + "</h2><small>" + esc(unit.map || "") + "</small></div>" + piece + pf + "</section>" + termPanel +
       '<section class="panel exam"><div class="ph"><h2>CISA 문제</h2><small>' + qs.length + "문항" + (day.chapter ? " · " + esc(day.chapter) : "") + '</small></div><div id="dq">' +
       (qs.length ? qs.map(function (q, i) { return questionBlock(q, i, day.answered, "daily"); }).join("") : '<p class="tech">문제 은행이 아직 비어 있어요. 새벽마다 두 장씩 채워져요.</p>') +
-      '</div><div class="score"><span>틀린 문제는 오답노트에 쌓여 1·3·7일 뒤 다시 나와요</span><b id="sc">' + right + "/" + qs.length + "</b></div></section>";
+      '</div><div class="score"><span>틀린 문제는 오답노트에 쌓여 1·3·7일 뒤 다시 나와요</span><b id="sc">' + right + "/" + qs.length + "</b></div></section>" + awsPanel;
     bindQuestions($("dq"), qs, "daily", function (ok) { if (ok) { right++; $("sc").textContent = right + "/" + qs.length; } $("st-today").textContent = (+$("st-today").textContent || 0) + 1; });
+    var ag = $("aws-go"); if (ag) ag.addEventListener("click", function () { var tb = document.querySelector('.tab[data-v="sets"]'); if (tb) tb.click(); });
     g.querySelectorAll("[data-note]").forEach(function (b) {
       b.addEventListener("click", function () {
         b.disabled = true;

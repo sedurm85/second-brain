@@ -993,12 +993,83 @@ def mark_ciso_read(vault, mid, undo=False, today=None):
     return {"ok": True, "read": p["ciso_read"].get(mid)}
 
 
+def today_terms(vault, day, limit=5):
+    """오늘 데일리 콘텐츠(실무감 조각·문제)에 실제로 등장하는 핵심 용어만 골라 설명과 함께 돌려준다.
+    메인에서 'BCP가 뭐더라'를 용어집까지 안 가고 바로 짚어 주려는 용도. 일반어 오탐을 피하려고
+    약어·영문구 단위로만 매칭한다(예: BCP·RTO). 오늘 단원 용어를 먼저 쓴다."""
+    if not day:
+        return []
+    unit = int(day.get("unit") or 1)
+    pc = day.get("piece") or {}
+    parts = [pc.get("title", ""), pc.get("lead", "")]
+    for x in pc.get("points", []):
+        parts += [x.get("h", ""), x.get("body", "")]
+    v = pc.get("views") or {}
+    parts += [v.get(k, "") for k in ("CISSP", "CISM", "CISA")]
+    sc = pc.get("scene") or {}
+    parts += [sc.get("title", ""), sc.get("why", "")] + list(sc.get("steps", []))
+    qs = all_questions(vault)
+    for i in day.get("questions", []):
+        if isinstance(i, int) and i in qs:
+            parts.append(qs[i].get("stem", ""))
+    hay = " ".join(p for p in parts if p)
+    cids = [c for c in ORDER if CHAPTERS[c]["unit"] == unit] + [c for c in ORDER if CHAPTERS[c]["unit"] != unit]
+    seen, out = set(), []
+    for cid in cids:
+        for t in (load_chapter(vault, cid) or {}).get("terms", []):
+            en = t.get("en", "") or ""
+            toks = []
+            for a in re.findall(r"\(([A-Za-z][A-Za-z0-9/·\-]*)\)", en):  # 괄호 속 약어 (BCP/DR → BCP, DR)
+                toks += [a] + a.split("/")
+            bare = re.sub(r"\s*\([^)]*\)", "", en).strip()  # 괄호 뺀 영문구 (Parallel Testing)
+            if len(bare) >= 5:
+                toks.append(bare)
+            pos = None
+            for tok in toks:
+                if len(tok) < 2:
+                    continue
+                m = re.search(r"(?<![A-Za-z])" + re.escape(tok) + r"(?![A-Za-z])", hay, re.I)
+                if m:
+                    pos = m.start() if pos is None else min(pos, m.start())
+            if pos is None or t.get("ko") in seen:
+                continue
+            seen.add(t.get("ko"))
+            out.append({"ko": t.get("ko", ""), "en": en, "desc": t.get("desc", ""), "chapter": cid, "_pos": pos})
+    out.sort(key=lambda x: x["_pos"])
+    return [{k: v for k, v in t.items() if k != "_pos"} for t in out[:limit]]
+
+
+def set_sample(vault, p=None, today=None, n=2):
+    """부과목(가져온 문제집)에서 오늘치 '맛보기' 문제 몇 개. 메인에서 한 입 보여 줘 부담 없이 당기려는 용도.
+    아직 안 푼 문제를 먼저 뽑되, 하루 동안은 같은 문제가 나오도록 날짜로 시드를 고정한다."""
+    today = today or date.today()
+    p = p or load_progress(vault)
+    d = root(vault) / "sets"
+    files = sorted(d.glob("*.json")) if d.is_dir() else []
+    if not files:
+        return None
+    s = _read(files[0], {})  # 지금은 세트 하나. 여럿이면 가장 덜 푼 걸 고르도록 넓히면 된다
+    qs = s.get("questions", [])
+    if not qs:
+        return None
+    last = {a["q"] for a in p["attempts"]}
+    ids = [f"{s['id']}#{q['n']}" for q in qs]
+    tried = sum(1 for i in ids if i in last)
+    pool = [q for q in qs if f"{s['id']}#{q['n']}" not in last] or qs
+    rnd = random.Random(f"{s['id']}:{today.isoformat()}")
+    sample = sorted(rnd.sample(pool, min(n, len(pool))), key=lambda q: q["n"])
+    return {"id": s["id"], "title": s.get("title", s["id"]), "total": len(qs), "tried": tried,
+            "questions": [{"n": q["n"], "stem": q["stem"], "options": q["options"], "answer": q["answer"],
+                           "why": q.get("why", ""), "doubt": q.get("doubt", "")} for q in sample]}
+
+
 def overview(vault, today=None):
     today = today or date.today()
     p = load_progress(vault)
     qs = all_questions(vault)
     ch_stats, dom_stats = _stats(p, qs)
     daily = _read(daily_path(vault, today), None)
+    tday_terms = today_terms(vault, daily)  # 재할당 전 원본(questions=인덱스)으로 용어 추출
     if daily:
         daily = dict(daily, questions=[_public(qs[i]) for i in daily.get("questions", []) if i in qs])
         answered = {a["q"]: a["ok"] for a in p["attempts"] if a["at"].startswith(today.isoformat())}
@@ -1028,6 +1099,8 @@ def overview(vault, today=None):
         "mocks": p["mocks"][-5:], "readiness": readiness(p), "pace": pace(p, today),
         "reviewed": sum(1 for c in ORDER if (load_chapter(vault, c) or {}).get("reviewed")),
         "sets": list_sets(vault, p, today),
+        "set_sample": set_sample(vault, p, today),
+        "today_terms": tday_terms,
         "ciso": list_ciso(vault, p),
         "exam": {"name": "CISA", "questions": 150, "minutes": 240, "pass": "450 / 800", "language": "한국어 가능", "where": "PSI 시험장 또는 집에서 원격 감독"},
     }

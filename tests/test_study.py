@@ -249,6 +249,30 @@ print(json.dumps({"concept_md": "## 핵심 한 줄\\n" + "개념 " * 500, "terms
         with self.assertRaises(study.StudyError):
             study.record_set_answer(self.vault, "test-set", 9, ["A"])
 
+    def test_main_terms_and_set_sample(self):
+        # 메인에 띄울 '오늘 용어'와 '부과목 맛보기'
+        study._write(study.chapter_path(self.vault, "2-1"), {"concept_md": "x", "terms": [
+            {"ko": "업무 연속성 계획", "en": "Business Continuity Plan (BCP)", "desc": "핵심 업무 지속 계획"},
+            {"ko": "복구 목표 시간", "en": "Recovery Time Objective (RTO)", "desc": "되살려야 하는 목표 시간"},
+            {"ko": "절차", "en": "Procedure", "desc": "일반어 — 오늘 글에 없으니 빠져야 함"}], "questions": []})
+        study._write(study.daily_path(self.vault, self.today), {"date": self.today.isoformat(), "unit": 1, "news": [], "questions": [],
+            "piece": {"title": "복구 훈련(BCP/DR Testing)이 핵심", "lead": "RTO 안에 되살리는 게 목표", "points": [], "views": {}, "scene": {}}})
+        tt = study.today_terms(self.vault, study._read(study.daily_path(self.vault, self.today), None))
+        kos = [t["ko"] for t in tt]
+        self.assertIn("업무 연속성 계획", kos)   # BCP 약어로 매칭
+        self.assertIn("복구 목표 시간", kos)      # RTO 약어로 매칭
+        self.assertNotIn("절차", kos)             # 오늘 글에 없는 일반어는 제외
+        html = self.home / "set2.html"
+        html.write_text("""<h1>AWS 샘플</h1>
+<h2>Question 1</h2><div class='q'>무엇을 고르나?</div><div class='choice star'><b>A.</b> 가 ⭐</div><div class='choice'><b>B.</b> 나</div><hr>
+<h2>Question 2</h2><div class='q'>또 고르기</div><div class='choice'><b>A.</b> 가</div><div class='choice star'><b>B.</b> 나 ⭐</div><hr>""", encoding="utf-8")
+        study.import_set(self.vault, html, "aws-x")
+        ss = study.overview(self.vault, self.today)["set_sample"]
+        self.assertEqual((ss["id"], ss["total"], ss["tried"]), ("aws-x", 2, 0))
+        self.assertTrue(ss["questions"] and all(q.get("stem") and q.get("options") and q.get("answer") for q in ss["questions"]))
+        # 하루 동안 같은 샘플(시드 고정)
+        self.assertEqual([q["n"] for q in ss["questions"]], [q["n"] for q in study.set_sample(self.vault, today=self.today)["questions"]])
+
     def test_http_routes(self):
         self._fill(1)
         srv = brain.make_server(self.vault, 0, quiet=True, today=self.today)
