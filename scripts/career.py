@@ -604,6 +604,72 @@ def set_growth_done(api, vault, gid, done=True):
     return _growth_item(api, path)[0]
 
 
+# ───────────────────────── 지원 준비 키트 (2026-12-15) ─────────────────────────
+# career/prep/<포지션 id>.md — 특정 회사·자리 맞춤 준비(요건↔증거, 예상 질문, 회사 숙제, 갭→공부방, 준비 체크).
+# 공부방(일반 역량)과 달리 "이 자리에 붙기 위한" 문서. 진도 = 본문의 체크박스(- [ ] / - [x]) 완료 비율.
+CHECK_RE = re.compile(r"^(\s*[-*]\s+)\[( |x|X)\](.*)$")
+
+
+def _prep_dir(vault):
+    d = root(vault) / "prep"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _prep_counts(body):
+    marks = [m.group(2) for m in (CHECK_RE.match(ln) for ln in body.split("\n")) if m]
+    return sum(1 for x in marks if x.lower() == "x"), len(marks)
+
+
+def _prep_item(api, path):
+    meta, body = _read(api, path)
+    done, total = _prep_counts(body)
+    return {"id": path.stem, "position": str(meta.get("position") or path.stem).strip("[]"),
+            "title": str(meta.get("title") or path.stem), "updated": str(meta.get("updated") or ""),
+            "done": done, "total": total}, body
+
+
+def list_prep(api, vault):
+    return sorted((_prep_item(api, p)[0] for p in _prep_dir(vault).glob("*.md")), key=lambda x: x["id"])
+
+
+def _prep_path(vault, pid):
+    pid = str(pid or "").strip()
+    if not pid or "/" in pid or "\\" in pid or pid.startswith("."):
+        raise CareerError("잘못된 id예요")
+    path = _prep_dir(vault) / f"{pid}.md"
+    if not path.is_file():
+        raise CareerError(f"준비 키트를 찾을 수 없어요: {pid}")
+    return path
+
+
+def read_prep(api, vault, pid):
+    item, body = _prep_item(api, _prep_path(vault, pid))
+    return {**item, "text": body}
+
+
+def toggle_prep_check(api, vault, pid, index):
+    """index번째(0부터) 체크박스를 뒤집는다."""
+    path = _prep_path(vault, pid)
+    meta, body = _read(api, path)
+    lines, n, hit = body.split("\n"), -1, False
+    for i, ln in enumerate(lines):
+        m = CHECK_RE.match(ln)
+        if not m:
+            continue
+        n += 1
+        if n == int(index):
+            lines[i] = f"{m.group(1)}[{' ' if m.group(2).lower() == 'x' else 'x'}]{m.group(3)}"
+            hit = True
+            break
+    if not hit:
+        raise CareerError("체크 항목을 찾을 수 없어요")
+    meta["updated"] = _today().isoformat()
+    api.write_note(path, meta, "\n".join(lines))
+    _commit(api, vault, f"career: prep {pid} check {index}")
+    return read_prep(api, vault, pid)
+
+
 def overview(api, vault, today=None):
     today = today or _today()
     pos = list_positions(api, vault, today)
@@ -613,7 +679,7 @@ def overview(api, vault, today=None):
     return {"statuses": STATUSES, "active_statuses": sorted(ACTIVE, key=STATUSES.index), "sources": SOURCES,
             "contact_statuses": CONTACT_STATUSES, "counts": counts, "positions": pos,
             "contacts": list_contacts(api, vault, today), "due": due_items(api, vault, today, within=3),
-            "growth": list_growth(api, vault), "today": today.isoformat()}
+            "growth": list_growth(api, vault), "prep": list_prep(api, vault), "today": today.isoformat()}
 
 
 # ───────────────────────── HTTP ─────────────────────────
@@ -634,6 +700,8 @@ def handle_get(api, route, qs, vault):
         return read_report(api, one("name"))
     if route == "/api/career/growth":
         return read_growth(api, vault, one("id"))
+    if route == "/api/career/prep":
+        return read_prep(api, vault, one("id"))
     return None
 
 
@@ -668,6 +736,8 @@ def handle_post(api, route, body, vault):
         raise CareerError("action은 add · update · log")
     if route == "/api/career/profile":
         return save_profile(api, vault, body.get("text"))
+    if route == "/api/career/prep":
+        return {"ok": True, "prep": toggle_prep_check(api, vault, body.get("id"), body.get("index", -1))}
     if route == "/api/career/growth":
         return {"ok": True, "growth": set_growth_done(api, vault, body.get("id"), bool(body.get("done", True)))}
     return None

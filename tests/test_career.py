@@ -39,6 +39,23 @@ class CareerTest(unittest.TestCase):
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
         self.tmp.cleanup()
 
+    def test_prep_kit(self):
+        d = self.vault / "career" / "prep"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "가나-ciso.md").write_text("---\ntitle: 가나 CISO 준비\nposition: \"[[가나-ciso]]\"\n---\n## 체크\n- [ ] 하나\n- [x] 둘\n* [ ] 셋\n- 그냥", encoding="utf-8")
+        k = career.list_prep(brain, self.vault)
+        self.assertEqual((k[0]["position"], k[0]["done"], k[0]["total"]), ("가나-ciso", 1, 3))
+        r = career.toggle_prep_check(brain, self.vault, "가나-ciso", 2)
+        self.assertEqual(r["done"], 2)
+        self.assertIn("* [x] 셋", r["text"])
+        self.assertEqual(career.toggle_prep_check(brain, self.vault, "가나-ciso", 1)["done"], 1)
+        self.assertEqual(career.overview(brain, self.vault)["prep"][0]["id"], "가나-ciso")
+        for bad in ("../x", "", "없음"):
+            with self.assertRaises(career.CareerError):
+                career.read_prep(brain, self.vault, bad)
+        with self.assertRaises(career.CareerError):
+            career.toggle_prep_check(brain, self.vault, "가나-ciso", 9)
+
     def test_growth_docs(self):
         d = self.vault / "career" / "growth"
         d.mkdir(parents=True, exist_ok=True)

@@ -179,6 +179,18 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 .gr-list button:hover { border-color: var(--rule-strong); background: var(--surface-3); }
 .gr-list .n { font: 12px var(--font-mono); color: var(--muted); min-width: 22px; }
 .gr-list .st { margin-left: auto; font-size: 11px; color: var(--st-good); }
+.pr-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.pr-list button { width: 100%; display: grid; gap: 6px; text-align: left; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--rule); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.pr-list button:hover { border-color: var(--rule-strong); background: var(--surface-3); }
+.pr-list .top { display: flex; gap: 8px; align-items: baseline; }
+.pr-list .sc { font: 12px var(--font-mono); color: var(--muted); }
+.pr-list .pc { margin-left: auto; font: 12px var(--font-mono); color: var(--ink-2); }
+.pr-list .none { color: var(--muted); font-size: 12px; }
+.gr-fold summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+#drBody li.chk { list-style: none; margin-left: -18px; }
+#drBody li.chk button { all: unset; cursor: pointer; display: inline-flex; gap: 8px; align-items: baseline; }
+#drBody li.chk button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+#drBody li.chk.on { color: var(--muted); text-decoration: line-through; }
 .gr-h { margin: 8px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
 .md { font-size: 14px; line-height: 1.65; color: var(--ink); }
 .md h2 { font-size: 17px; margin: 18px 0 8px; } .md h2:first-child { margin-top: 0; } .md h3 { font-size: 14.5px; margin: 16px 0 6px; color: var(--accent); }
@@ -261,9 +273,12 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
     </section>
   </div>
   <div class="stack">
-    <section class="panel" aria-labelledby="gr-h">
-      <header><h2 id="gr-h">임원성장기</h2><span class="count" id="grCount"></span></header>
-      <div class="pad" id="growth"></div>
+    <section class="panel" aria-labelledby="pr-h">
+      <header><h2 id="pr-h">지원 준비</h2><span class="count" id="prCount"></span></header>
+      <div class="pad">
+        <div id="prep"></div>
+        <details class="gr-fold"><summary>참고 자료 · 임원성장기 <span id="grCount"></span></summary><div id="growth" style="margin-top:8px"></div></details>
+      </div>
     </section>
     <section class="panel" aria-labelledby="ct-h">
       <header><h2 id="ct-h">헤드헌터 연락부</h2><span class="count" id="ctCount"></span>
@@ -404,6 +419,37 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
     return '<li><button type="button" data-growth="' + esc(g.id) + '">' + (g.kind === "강의" ? '<span class="n">' + String(g.order).padStart(2, "0") + "</span>" : "") +
       "<span>" + esc(g.title) + "</span>" + (g.status ? '<span class="st">' + esc(g.status) + "</span>" : "") + "</button></li>";
   }
+  function renderPrep(d) {
+    var kits = {}; (d.prep || []).forEach(function (k) { kits[k.position] = k; });
+    var act = d.positions.filter(function (p) { return d.active_statuses.indexOf(p.status) >= 0; })
+      .sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
+    var made = act.filter(function (p) { return kits[p.id]; }).length;
+    $("prCount").textContent = act.length ? "키트 " + made + "/" + act.length : "";
+    $("prep").innerHTML = act.length ? '<ul class="pr-list">' + act.map(function (p) {
+      var k = kits[p.id], pct = k && k.total ? Math.round(k.done * 100 / k.total) : 0;
+      var head = '<span class="top"><span class="sc">' + (p.score == null ? "-" : p.score) + "</span><span>" + esc(p.company) + " · " + esc(p.role || "") + "</span>" +
+        (k ? '<span class="pc">' + k.done + "/" + k.total + "</span>" : "") + "</span>";
+      return "<li>" + (k ? '<button type="button" data-prep="' + esc(k.id) + '">' + head +
+        '<div class="gr-bar" role="progressbar" aria-label="준비율" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div></button>'
+        : '<button type="button" data-open-position="' + esc(p.id) + '">' + head + '<span class="none">키트 준비 중 · 다음 잡스카우트 때 만들어져요</span></button>') + "</li>";
+    }).join("") + "</ul>" : '<p class="empty">진행 중인 포지션이 없어요.</p>';
+  }
+
+  function openPrep(id) {
+    api("/api/career/prep?id=" + encodeURIComponent(id)).then(function (k) {
+      openDrawer(k.title + " · 준비 " + k.done + "/" + k.total, '<article class="md">' + md(k.text) + "</article>");
+      var n = 0;
+      Array.prototype.forEach.call($("drBody").querySelectorAll("li"), function (li) {
+        var t = li.textContent;
+        if (t.charAt(0) !== "☐" && t.charAt(0) !== "☑") return;
+        var on = t.charAt(0) === "☑";
+        li.className = "chk" + (on ? " on" : "");
+        li.innerHTML = '<button type="button" role="checkbox" aria-checked="' + on + '" data-prep-check="' + n + '" data-prep-id="' + esc(id) + '">' + li.innerHTML + "</button>";
+        n++;
+      });
+    }).catch(alertLine);
+  }
+
   function renderGrowth(d) {
     var g = d.growth || [], road = g.filter(function (x) { return x.kind === "로드맵"; })[0];
     var lessons = g.filter(function (x) { return x.kind === "강의"; }), mats = g.filter(function (x) { return x.kind === "실전 자료"; });
@@ -435,7 +481,7 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
   function load(first) {
     return api("/api/career").then(function (d) {
       S.data = d;
-      renderStrip(d); renderPositions(d); renderContacts(d); renderGrowth(d);
+      renderStrip(d); renderPositions(d); renderContacts(d); renderPrep(d); renderGrowth(d);
       var act = d.positions.filter(function (p) { return d.active_statuses.indexOf(p.status) >= 0; }).length;
       $("topStatus").textContent = "진행 중 " + act + " · 보류 " + (d.counts["보류"] || 0) + " · 연락처 " + d.contacts.length;
       if (first) { loadScout(); api("/api/career/profile").then(function (p) { S.profile = p.text; renderProfile(); }); }
@@ -632,6 +678,20 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 
   /* ───── 이벤트 ───── */
   document.addEventListener("click", function (e) {
+    var pc = e.target.closest("[data-prep-check]");
+    if (pc) {
+      pc.disabled = true;
+      return post("/api/career/prep", { id: pc.dataset.prepId, index: +pc.dataset.prepCheck })
+        .then(function (r) {
+          var on = pc.getAttribute("aria-checked") !== "true", li = pc.parentNode;
+          pc.setAttribute("aria-checked", String(on)); li.className = "chk" + (on ? " on" : "");
+          var first = pc.firstChild; if (first && first.nodeType === 3) first.nodeValue = (on ? "☑" : "☐") + first.nodeValue.slice(1);
+          $("drTitle").textContent = r.prep.title + " · 준비 " + r.prep.done + "/" + r.prep.total;
+          pc.disabled = false; return load();
+        }).catch(function (err) { pc.disabled = false; alertLine(err); });
+    }
+    var pk = e.target.closest("[data-prep]");
+    if (pk) return openPrep(pk.dataset.prep);
     var gd = e.target.closest("[data-growth-done]");
     if (gd) {
       gd.disabled = true;
