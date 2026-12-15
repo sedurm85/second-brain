@@ -95,6 +95,7 @@ h1 .draft { font: 500 11px var(--font-mono); color: var(--news); border: 1px sol
 .grid { columns: 4 360px; column-gap: 18px; }
 .grid > .panel { break-inside: avoid; -webkit-column-break-inside: avoid; margin: 0 0 18px; }
 .grid > .empty { column-span: all; }
+.grid > .ciso-foot { column-span: all; -webkit-column-span: all; margin-top: 2px; }
 .panel { background: var(--glass), var(--surface); box-shadow: var(--glass-edge), var(--panel-shadow); border: 1px solid var(--rule); border-radius: var(--rp); padding: 18px 18px 20px; }
 .ph { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .ph h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
@@ -761,7 +762,7 @@ mark.hlk { background: linear-gradient(transparent 56%, rgba(61,220,132,.5) 0); 
     var m = d.ciso || [], next = m.filter(function (x) { return !x.read; })[0];
     if (!m.length || !$("today-grid")) return;
     var sec = document.createElement("section");
-    sec.className = "panel"; sec.setAttribute("aria-label", "CISO·CPO 트랙");
+    sec.className = "panel ciso-foot"; sec.setAttribute("aria-label", "CISO·CPO 트랙");
     sec.innerHTML = '<div class="ph"><h2>CISO·CPO 트랙</h2><small>읽음 ' + m.filter(function (x) { return x.read; }).length + " / " + m.length + "</small></div>" +
       (next ? '<div class="ciso-next"><span>다음: 모듈 ' + next.order + " " + esc(next.title) + " · 약 " + (next.minutes || "–") + '분</span><button class="btn" type="button" id="ciso-go">이어 읽기</button></div>' : "<p>모든 모듈을 읽었어요. 판단형 문제만 다시 풀어 봐도 좋아요.</p>");
     $("today-grid").appendChild(sec);
