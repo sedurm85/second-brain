@@ -483,7 +483,9 @@ label.fl { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
       S.data = d;
       renderStrip(d); renderPositions(d); renderContacts(d); renderPrep(d); renderGrowth(d);
       var act = d.positions.filter(function (p) { return d.active_statuses.indexOf(p.status) >= 0; }).length;
-      $("topStatus").textContent = "진행 중 " + act + " · 보류 " + (d.counts["보류"] || 0) + " · 연락처 " + d.contacts.length;
+      var ag = d.apply_goal;
+      $("topStatus").textContent = (ag ? "1분기 지원 " + ag.applied + "/" + ag.goal + " (D-" + ag.days_left + ") · " : "") +
+        "진행 중 " + act + " · 보류 " + (d.counts["보류"] || 0) + " · 연락처 " + d.contacts.length;
       if (first) { loadScout(); api("/api/career/profile").then(function (p) { S.profile = p.text; renderProfile(); }); }
     }).catch(function (e) { $("topStatus").textContent = "불러오기 실패: " + e.message; });
   }

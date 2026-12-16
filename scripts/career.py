@@ -670,6 +670,21 @@ def toggle_prep_check(api, vault, pid, index):
     return read_prep(api, vault, pid)
 
 
+# 1분기 지원 목표(2026-12-16 사장님: "1분기까지 100군데 지원"). 지원 = 지금 지원·면접·오퍼이거나, 기록에 그 상태를 거친 흔적이 있는 카드.
+APPLY_GOAL, APPLY_DUE = 100, "2027-03-31"
+_APPLIED_RE = re.compile(r"(→\s*(지원|면접|오퍼)|카드 생성 \((지원|면접|오퍼)\))")
+
+
+def applied_count(api, vault, since="2026-12-01"):
+    n = 0
+    for path in _dir(vault, "position").glob("*.md"):
+        meta, body = _read(api, path)
+        logs = [ln for ln in body.split("\n") if ln.startswith("- 20") and ln[2:12] >= since]
+        if meta.get("status") in ("지원", "면접", "오퍼") or any(_APPLIED_RE.search(ln) for ln in logs):
+            n += 1
+    return n
+
+
 def overview(api, vault, today=None):
     today = today or _today()
     pos = list_positions(api, vault, today)
@@ -679,7 +694,9 @@ def overview(api, vault, today=None):
     return {"statuses": STATUSES, "active_statuses": sorted(ACTIVE, key=STATUSES.index), "sources": SOURCES,
             "contact_statuses": CONTACT_STATUSES, "counts": counts, "positions": pos,
             "contacts": list_contacts(api, vault, today), "due": due_items(api, vault, today, within=3),
-            "growth": list_growth(api, vault), "prep": list_prep(api, vault), "today": today.isoformat()}
+            "growth": list_growth(api, vault), "prep": list_prep(api, vault), "today": today.isoformat(),
+            "apply_goal": {"applied": applied_count(api, vault), "goal": APPLY_GOAL, "due": APPLY_DUE,
+                           "days_left": _days_left(APPLY_DUE, today)}}
 
 
 # ───────────────────────── HTTP ─────────────────────────

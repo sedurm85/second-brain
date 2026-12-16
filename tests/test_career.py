@@ -39,6 +39,16 @@ class CareerTest(unittest.TestCase):
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
         self.tmp.cleanup()
 
+    def test_apply_goal_count(self):
+        d = self.vault / "career" / "positions"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "a.md").write_text("---\ntitle: a\ntype: position\nstatus: 지원\n---\n## 기록\n", encoding="utf-8")
+        (d / "b.md").write_text("---\ntitle: b\ntype: position\nstatus: 종료\n---\n## 기록\n- 2026-12-05 10:00  상태 검토 → 지원\n- 2026-12-20 10:00  상태 지원 → 종료\n", encoding="utf-8")
+        (d / "c.md").write_text("---\ntitle: c\ntype: position\nstatus: 안함\n---\n## 기록\n- 2026-11-05 10:00  상태 검토 → 지원\n", encoding="utf-8")
+        (d / "e.md").write_text("---\ntitle: e\ntype: position\nstatus: 검토\n---\n## 기록\n- 2026-12-05 10:00  카드 생성 (검토)\n", encoding="utf-8")
+        self.assertEqual(career.applied_count(brain, self.vault), 2)  # c는 12월 이전 지원이라 제외
+        self.assertEqual(career.overview(brain, self.vault)["apply_goal"]["goal"], 100)
+
     def test_prep_kit(self):
         d = self.vault / "career" / "prep"
         d.mkdir(parents=True, exist_ok=True)
